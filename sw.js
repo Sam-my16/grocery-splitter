@@ -1,19 +1,21 @@
-const CACHE_NAME = "cuentas-claras-v5";
+const CACHE_NAME = "cuentas-claras-v6";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./css/style.css?v=14",
-  "./js/app.js?v=24",
+  "./css/style.css?v=15",
+  "./js/app.js?v=25",
   "./js/core.js",
   "./js/purchase.js",
   "./js/supabase-config.js",
+  "./vendor/papaparse.min.js",
+  "./vendor/focusgroup-polyfill.min.mjs",
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ];
 // Third-party files whose URLs pin an exact version never change, so they can
 // be served from the cache and keep the installed app working offline.
-const PINNED_CDNS = ["https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com"];
+const PINNED_CDNS = ["https://cdn.jsdelivr.net"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

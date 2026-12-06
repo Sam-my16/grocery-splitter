@@ -41,7 +41,8 @@ balances become opaque after a few months of purchases and partial payments.
 - **History** grouped by month, editable after the fact, exportable to CSV; monthly spend by
   category.
 - **Draft recovery**: unfinished entries survive reloads (local only).
-- Light/dark theme, works offline as an installed app (data operations still need a connection).
+- Follows the system light/dark preference, with a toggle that pins the opposite scheme; works
+  offline as an installed app (data operations still need a connection).
 
 ## Technical highlights
 
@@ -66,6 +67,12 @@ purchases, treating payments and reverse purchases as offsetting the oldest ones
 
 Ties on the same date are broken by ID, so the breakdown doesn't depend on database
 response order.
+
+**Modern platform features over custom code.** Guided by
+[Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance): `color-scheme` and
+`light-dark()` drive the theme (with a `prefers-color-scheme` fallback), tabs use `focusgroup`
+for arrow-key navigation (polyfilled where missing) and `hidden="until-found"` so find-in-page
+reaches inactive tabs, and third-party scripts are self-hosted in `vendor/` (`npm run vendor`).
 
 **Zero-build architecture.** No framework, no bundler: ES modules served statically by GitHub
 Pages, a service worker for installability, cache-busted asset URLs to avoid stale mobile

@@ -140,30 +140,46 @@ document.querySelectorAll(".avatar").forEach((el) => {
 document.addEventListener("click", () => document.querySelectorAll(".color-picker").forEach((p) => p.remove()));
 
 // ---------- Theme ----------
-const themeToggleBtn = document.getElementById("theme-toggle");
+// Two states: follow the system (nothing stored), or the opposite of it.
+// CSS reads <meta name="color-scheme"> and picks the button label.
+const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
 
-function setThemeLabel(theme) {
-  themeToggleBtn.textContent = theme === "dark" ? "☀️ Claro" : "🌙 Oscuro";
-}
-
-setThemeLabel(document.documentElement.getAttribute("data-theme"));
-
-themeToggleBtn.addEventListener("click", () => {
-  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", next);
-  try { localStorage.setItem("cc-theme", next); } catch {}
-  setThemeLabel(next);
+document.getElementById("theme-toggle").addEventListener("click", () => {
+  const system = systemDark.matches ? "dark" : "light";
+  const pinned = ["light", "dark"].includes(schemeMeta.content) ? schemeMeta.content : null;
+  const target = (pinned ?? system) === "dark" ? "light" : "dark";
+  const stored = target === system ? null : target;
+  schemeMeta.content = stored ?? "light dark";
+  try { stored ? localStorage.setItem("cc-theme", stored) : localStorage.removeItem("cc-theme"); } catch {}
+});
+addEventListener("storage", (event) => {
+  if (event.key === "cc-theme" || event.key === null) schemeMeta.content = event.newValue ?? "light dark";
 });
 
 // ---------- Tabs ----------
-document.querySelectorAll("[data-tab]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll("[data-tab]").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-    btn.classList.add("active");
-    document.getElementById(btn.dataset.tab).classList.add("active");
-  });
+// Arrow keys move between tabs via focusgroup (native or polyfilled); a click
+// or Enter selects, because switching panels changes the page height a lot.
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+
+function selectTab(selected) {
+  for (const tab of tabs) {
+    const isSelected = tab === selected;
+    tab.setAttribute("aria-selected", String(isSelected));
+    tab.toggleAttribute("focusgroupstart", isSelected);
+    const panel = document.getElementById(tab.dataset.tab);
+    if (isSelected) panel.removeAttribute("hidden");
+    else panel.hidden = "until-found";
+  }
+}
+tabs.forEach((tab) => tab.addEventListener("click", () => selectTab(tab)));
+// Find-in-page can reveal a hidden panel; keep the tabs in step with it.
+document.querySelectorAll('[role="tabpanel"]').forEach((panel) => {
+  panel.addEventListener("beforematch", () => selectTab(tabs.find((tab) => tab.dataset.tab === panel.id)));
 });
+if (!Object.hasOwn(HTMLElement.prototype, "focusGroup")) {
+  import("../vendor/focusgroup-polyfill.min.mjs").then(({ polyfill }) => polyfill()).catch(() => {});
+}
 
 // ---------- AI prompt helper ----------
 const INVOICE_PROMPT = `Tengo la foto/PDF de una factura de supermercado. Extraé cada producto
@@ -241,7 +257,7 @@ async function loadHistory() {
     const cat = bill.category || "Sin categoría";
     byCategory[cat] = (byCategory[cat] || 0) + bill.total;
   });
-  catEl.innerHTML = "";
+  catEl.replaceChildren();
   if (billsThisMonth.length === 0) {
     catEl.textContent = "Todavía no hay compras este mes.";
   }
@@ -257,7 +273,7 @@ async function loadHistory() {
       catEl.appendChild(row);
     });
 
-  el.innerHTML = "";
+  el.replaceChildren();
   let currentMonthKey = null;
   let monthGroupEl = null;
   bills.forEach((bill) => {
@@ -558,7 +574,7 @@ async function loadTrash() {
   const { data: bills, error } = await supabase.from("bills").select("id,date,title,payer,total,deleted_at")
     .not("deleted_at", "is", null).order("deleted_at", { ascending: false }).limit(20);
   if (error) { el.textContent = friendlyError(error); return; }
-  el.innerHTML = "";
+  el.replaceChildren();
   if (!bills?.length) { el.textContent = "La papelera está vacía."; return; }
   bills.forEach((bill) => {
     const row = document.createElement("div");
@@ -594,7 +610,7 @@ async function loadBalances() {
     return;
   }
 
-  pairEl.innerHTML = "";
+  pairEl.replaceChildren();
   let anyPairDebt = false;
   pairCombos(PEOPLE).forEach(([a, b]) => {
     const account = pairAccount(bills || [], payments || [], a, b);
@@ -623,7 +639,7 @@ async function loadBalances() {
 
   // Recorded payments (audit trail, with undo). Legs of one simplified payment
   // are shown and undone together.
-  paymentsEl.innerHTML = "";
+  paymentsEl.replaceChildren();
   if (!payments || payments.length === 0) {
     paymentsEl.textContent = "Todavía no se registraron pagos.";
     return;
@@ -701,7 +717,7 @@ function paymentForm(debtor, creditor, net, status) {
 function renderSimplePlan(plan) {
   const card = document.getElementById("simple-card");
   const list = document.getElementById("simple-list");
-  list.innerHTML = "";
+  list.replaceChildren();
   card.hidden = !plan.simpler;
   if (!plan.simpler) return;
   const record = (btn, status, legs) => runMutation(btn, status, () => {

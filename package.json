@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/core.test.js",
-    "test:ui": "playwright test"
+    "test:ui": "playwright test",
+    "vendor": "cp node_modules/papaparse/papaparse.min.js vendor/ && (echo '/* @microsoft/focusgroup-polyfill 1.6.0 (shadowless, minified). MIT License, (c) Microsoft Corporation. https://github.com/microsoft/focusgroup-polyfill */'; cat node_modules/@microsoft/focusgroup-polyfill/build/index-shadowless.min.mjs) > vendor/focusgroup-polyfill.min.mjs"
   },
   "devDependencies": {
+    "@microsoft/focusgroup-polyfill": "1.6.0",
     "@playwright/test": "^1.56.0",
     "papaparse": "5.4.1"
   }

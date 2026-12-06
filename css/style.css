@@ -1,44 +1,117 @@
+/* Colour scheme (Modern Web Guidance: dark-mode, dark-mode-toggle).
+   The page follows the system preference; the toggle pins a scheme by setting
+   <meta name="color-scheme"> to "light" or "dark", mirrored below. */
 :root {
-  --bg: oklch(95% 0.025 235);
-  --card: oklch(98% 0.012 235);
-  --chip-bg: oklch(93% 0.02 235);
-  --th-bg: oklch(90% 0.025 235);
-  --text: oklch(22% 0.02 240);
-  --muted: oklch(46% 0.03 240);
-  --accent: oklch(58% 0.15 152);
-  --accent-dark: oklch(46% 0.14 152);
-  --border: oklch(22% 0.02 240);
-  --danger: oklch(58% 0.19 25);
-  --ok: oklch(58% 0.15 152);
-  --shadow: oklch(22% 0.02 240);
-  --sammy: oklch(68% 0.17 45);
-  --nubi: oklch(62% 0.17 310);
-  --gabriel: oklch(62% 0.15 230);
-  --cat-supermercado: oklch(82% 0.17 97);
-  --cat-salidas: oklch(60% 0.18 280);
-  --cat-comida: oklch(72% 0.19 350);
+  color-scheme: light dark;
+  accent-color: var(--accent);
+
+  --light-bg: oklch(95% 0.025 235);
+  --light-card: oklch(98% 0.012 235);
+  --light-chip-bg: oklch(93% 0.02 235);
+  --light-th-bg: oklch(90% 0.025 235);
+  --light-text: oklch(22% 0.02 240);
+  --light-muted: oklch(46% 0.03 240);
+  --light-accent: oklch(58% 0.15 152);
+  --light-accent-dark: oklch(46% 0.14 152);
+  --light-border: oklch(22% 0.02 240);
+  --light-danger: oklch(58% 0.19 25);
+  --light-ok: oklch(58% 0.15 152);
+  --light-shadow: oklch(22% 0.02 240);
+  --light-sammy: oklch(68% 0.17 45);
+  --light-nubi: oklch(62% 0.17 310);
+  --light-gabriel: oklch(62% 0.15 230);
+  --light-cat-supermercado: oklch(82% 0.17 97);
+  --light-cat-salidas: oklch(60% 0.18 280);
+  --light-cat-comida: oklch(72% 0.19 350);
+
+  --dark-bg: oklch(21% 0.03 240);
+  --dark-card: oklch(26% 0.03 240);
+  --dark-chip-bg: oklch(30% 0.03 240);
+  --dark-th-bg: oklch(31% 0.03 240);
+  --dark-text: oklch(95% 0.01 240);
+  --dark-muted: oklch(72% 0.02 240);
+  --dark-accent: oklch(70% 0.16 152);
+  --dark-accent-dark: oklch(78% 0.15 152);
+  --dark-border: oklch(95% 0.01 240);
+  --dark-danger: oklch(70% 0.17 25);
+  --dark-ok: oklch(70% 0.16 152);
+  --dark-shadow: oklch(0% 0 0);
+  --dark-sammy: oklch(74% 0.16 45);
+  --dark-nubi: oklch(70% 0.16 310);
+  --dark-gabriel: oklch(70% 0.14 230);
+  --dark-cat-supermercado: oklch(85% 0.16 97);
+  --dark-cat-salidas: oklch(68% 0.16 280);
+  --dark-cat-comida: oklch(75% 0.18 350);
+
+  /* Fallback for browsers without light-dark(): light unless the system is dark. */
+  --bg: var(--light-bg);
+  --card: var(--light-card);
+  --chip-bg: var(--light-chip-bg);
+  --th-bg: var(--light-th-bg);
+  --text: var(--light-text);
+  --muted: var(--light-muted);
+  --accent: var(--light-accent);
+  --accent-dark: var(--light-accent-dark);
+  --border: var(--light-border);
+  --danger: var(--light-danger);
+  --ok: var(--light-ok);
+  --shadow: var(--light-shadow);
+  --sammy: var(--light-sammy);
+  --nubi: var(--light-nubi);
+  --gabriel: var(--light-gabriel);
+  --cat-supermercado: var(--light-cat-supermercado);
+  --cat-salidas: var(--light-cat-salidas);
+  --cat-comida: var(--light-cat-comida);
 }
 
-:root[data-theme="dark"] {
-  --bg: oklch(21% 0.03 240);
-  --card: oklch(26% 0.03 240);
-  --chip-bg: oklch(30% 0.03 240);
-  --th-bg: oklch(31% 0.03 240);
-  --text: oklch(95% 0.01 240);
-  --muted: oklch(72% 0.02 240);
-  --accent: oklch(70% 0.16 152);
-  --accent-dark: oklch(78% 0.15 152);
-  --border: oklch(95% 0.01 240);
-  --danger: oklch(70% 0.17 25);
-  --ok: oklch(70% 0.16 152);
-  --shadow: oklch(0% 0 0);
-  --sammy: oklch(74% 0.16 45);
-  --nubi: oklch(70% 0.16 310);
-  --gabriel: oklch(70% 0.14 230);
-  --cat-supermercado: oklch(85% 0.16 97);
-  --cat-salidas: oklch(68% 0.16 280);
-  --cat-comida: oklch(75% 0.18 350);
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: var(--dark-bg);
+    --card: var(--dark-card);
+    --chip-bg: var(--dark-chip-bg);
+    --th-bg: var(--dark-th-bg);
+    --text: var(--dark-text);
+    --muted: var(--dark-muted);
+    --accent: var(--dark-accent);
+    --accent-dark: var(--dark-accent-dark);
+    --border: var(--dark-border);
+    --danger: var(--dark-danger);
+    --ok: var(--dark-ok);
+    --shadow: var(--dark-shadow);
+    --sammy: var(--dark-sammy);
+    --nubi: var(--dark-nubi);
+    --gabriel: var(--dark-gabriel);
+    --cat-supermercado: var(--dark-cat-supermercado);
+    --cat-salidas: var(--dark-cat-salidas);
+    --cat-comida: var(--dark-cat-comida);
+  }
 }
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --bg: light-dark(var(--light-bg), var(--dark-bg));
+    --card: light-dark(var(--light-card), var(--dark-card));
+    --chip-bg: light-dark(var(--light-chip-bg), var(--dark-chip-bg));
+    --th-bg: light-dark(var(--light-th-bg), var(--dark-th-bg));
+    --text: light-dark(var(--light-text), var(--dark-text));
+    --muted: light-dark(var(--light-muted), var(--dark-muted));
+    --accent: light-dark(var(--light-accent), var(--dark-accent));
+    --accent-dark: light-dark(var(--light-accent-dark), var(--dark-accent-dark));
+    --border: light-dark(var(--light-border), var(--dark-border));
+    --danger: light-dark(var(--light-danger), var(--dark-danger));
+    --ok: light-dark(var(--light-ok), var(--dark-ok));
+    --shadow: light-dark(var(--light-shadow), var(--dark-shadow));
+    --sammy: light-dark(var(--light-sammy), var(--dark-sammy));
+    --nubi: light-dark(var(--light-nubi), var(--dark-nubi));
+    --gabriel: light-dark(var(--light-gabriel), var(--dark-gabriel));
+    --cat-supermercado: light-dark(var(--light-cat-supermercado), var(--dark-cat-supermercado));
+    --cat-salidas: light-dark(var(--light-cat-salidas), var(--dark-cat-salidas));
+    --cat-comida: light-dark(var(--light-cat-comida), var(--dark-cat-comida));
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
+:root:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
 
 * { box-sizing: border-box; }
 
@@ -146,6 +219,16 @@ h1, h2, .step-badge, button.primary, .tab-btn {
 .cat-bar-fill.cat-salidas, .cat-tag.cat-salidas { background: var(--cat-salidas); }
 .cat-bar-fill.cat-comida, .cat-tag.cat-comida { background: var(--cat-comida); }
 
+/* The toggle names the scheme it switches to; CSS shows the right label
+   so it stays correct when the system preference changes. */
+.theme-toggle-btn .to-light { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle-btn .to-light { display: inline; }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle-btn .to-dark { display: none; }
+}
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle-btn .to-light { display: inline; }
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle-btn .to-dark { display: none; }
+
 .theme-toggle-btn {
   background: var(--chip-bg);
   border: 2px solid var(--border);
@@ -165,6 +248,7 @@ h1, h2, .step-badge, button.primary, .tab-btn {
 }
 
 .tab-btn {
+  position: relative;
   background: var(--card);
   border: 2px solid var(--border);
   border-radius: 999px;
@@ -176,7 +260,8 @@ h1, h2, .step-badge, button.primary, .tab-btn {
   min-height: 44px;
 }
 
-.tab-btn.active {
+.tab-btn.active,
+[role="tab"][aria-selected="true"] {
   background: var(--accent);
   border-color: var(--border);
   color: var(--text);
@@ -196,8 +281,6 @@ main {
   padding: 0.4rem;
 }
 
-.tab-panel { display: none; }
-.tab-panel.active { display: block; }
 
 .card {
   background: var(--card);
@@ -444,7 +527,8 @@ tbody tr:nth-child(even) {
   margin-top: 0.75rem;
 }
 
-[hidden] { display: none !important; }
+/* hidden="until-found" must keep its own rendering so find-in-page can reveal it. */
+[hidden]:not([hidden="until-found"]) { display: none !important; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 button:disabled { opacity: 0.6; cursor: wait; }
 button:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
@@ -499,3 +583,11 @@ summary { cursor: pointer; min-height: 44px; padding: 0.6rem 0; }
 .pay-form { display: flex; align-items: flex-end; gap: 0.5rem; flex-wrap: wrap; }
 .pay-form input { width: 8rem; }
 .simple-legs { margin: 0.25rem 0 0; font-size: 0.85rem; }
+
+/* Selected tab: a shape, not only colour, and one that survives forced colours. */
+[role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 1rem 0.3rem;
+  border-block-end: 3px solid currentColor;
+}

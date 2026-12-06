@@ -3,6 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<script>
+  // Only here to avoid a flash of the wrong scheme; the toggle lives in app.js.
+  try { document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem("cc-theme") ?? "light dark"; } catch {}
+</script>
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Cuentas Claras</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
@@ -12,32 +18,24 @@
 <meta name="apple-mobile-web-app-title" content="Cuentas Claras">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=14">
-<script>
-  (function () {
-    var stored;
-    try { stored = localStorage.getItem("cc-theme"); } catch {}
-    var theme = stored || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    document.documentElement.setAttribute("data-theme", theme);
-  })();
-</script>
+<link rel="stylesheet" href="css/style.css?v=15">
 </head>
 <body>
 <header class="topbar">
   <div class="topbar-row">
     <h1>Cuentas Claras</h1>
-    <button type="button" id="theme-toggle" class="theme-toggle-btn"></button>
+    <button type="button" id="theme-toggle" class="theme-toggle-btn"><span class="to-light">☀️ Claro</span><span class="to-dark">🌙 Oscuro</span></button>
   </div>
   <div class="avatars">
     <span class="avatar person-sammy">S</span>
     <span class="avatar person-nubi">N</span>
     <span class="avatar person-gabriel">G</span>
   </div>
-  <nav class="tabs">
-    <button class="tab-btn active" data-tab="new-bill">Nueva compra</button>
-    <button class="tab-btn" data-tab="history">Historial</button>
-    <button class="tab-btn" data-tab="balances">Balances</button>
-  </nav>
+  <div class="tabs" role="tablist" focusgroup="tablist nomemory" aria-label="Secciones">
+    <button type="button" class="tab-btn" role="tab" id="tab-new-bill" data-tab="new-bill" aria-selected="true" focusgroupstart>Nueva compra</button>
+    <button type="button" class="tab-btn" role="tab" id="tab-history" data-tab="history" aria-selected="false">Historial</button>
+    <button type="button" class="tab-btn" role="tab" id="tab-balances" data-tab="balances" aria-selected="false">Balances</button>
+  </div>
 </header>
 
 <main>
@@ -56,7 +54,7 @@
   </form>
 
   <!-- NEW BILL TAB -->
-  <section id="new-bill" class="tab-panel active">
+  <section id="new-bill" class="tab-panel" role="tabpanel" aria-labelledby="tab-new-bill">
     <div class="row purchase-toolbar">
       <div class="entry-modes" role="group" aria-label="Tipo de compra">
         <button type="button" class="tab-btn active" data-entry-mode="quick" aria-pressed="true">Gasto rápido</button>
@@ -118,7 +116,7 @@
   </section>
 
   <!-- HISTORY TAB -->
-  <section id="history" class="tab-panel">
+  <section id="history" class="tab-panel" role="tabpanel" aria-labelledby="tab-history" hidden="until-found">
     <div class="card">
       <h2>Gasto por categoría (este mes)</h2>
       <div id="category-list">Cargando...</div>
@@ -140,7 +138,7 @@
   </section>
 
   <!-- BALANCES TAB -->
-  <section id="balances" class="tab-panel">
+  <section id="balances" class="tab-panel" role="tabpanel" aria-labelledby="tab-balances" hidden="until-found">
     <div class="card">
       <h2>Quién le debe a quién (total)</h2>
       <div id="pairwise-list">Cargando...</div>
@@ -161,8 +159,8 @@
   </section>
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<script type="module" src="js/app.js?v=24"></script>
+<script src="vendor/papaparse.min.js"></script>
+<script type="module" src="js/app.js?v=25"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js"));
