@@ -27,6 +27,9 @@ balances become opaque after a few months of purchases and partial payments.
   The parser is tolerant of what models actually output (fenced code blocks, Spanish/English
   headers, missing header row, quoted names, decimal comma).
 - **Quick expenses** for one-off costs that don't need an item list.
+- **Calculator in every amount field**: type `1200+850`, `3*450` or `5000-15%`; the result shows
+  as you type and replaces the expression when you leave the field. Operator keys appear under
+  the field because phone number pads have none. Parsed without `eval` and rounded to cents.
 - **Explainable balances.** For each pair of people, *Ver detalle* lists the specific
   purchases that make up the outstanding debt, after netting purchases in both directions
   and recorded payments.

@@ -591,3 +591,9 @@ summary { cursor: pointer; min-height: 44px; padding: 0.6rem 0; }
   inset: auto 1rem 0.3rem;
   border-block-end: 3px solid currentColor;
 }
+
+/* Calculator in amount fields */
+.calc-result { display: block; min-height: 1.2em; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.calc-result:empty { min-height: 0; }
+.calc-keys { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.3rem; grid-column: 1 / -1; flex-basis: 100%; max-width: 26rem; margin: 0.25rem 0 0.5rem; }
+.calc-key { padding-inline: 0; font-size: 1.05rem; font-weight: 700; }

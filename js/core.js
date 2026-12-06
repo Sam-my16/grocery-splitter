@@ -16,6 +16,67 @@ export function amount(value) {
   return Number.isSafeInteger(Math.round(number * 100)) ? number : NaN;
 }
 
+// Arithmetic in amount fields: "1200+850", "3*450", "5000-15%", "(100+50)/2".
+// No eval: a small recursive-descent parser over numbers with up to two
+// decimals ("." or ","), + - * / (also x × ÷), parentheses and %.
+// "a + b%" / "a - b%" add or subtract b percent of a, like a calculator;
+// any other "b%" means b/100. The result is rounded to cents.
+export function isAmountExpression(value) {
+  return /[-+*/x×÷%()]/i.test(String(value ?? '').trim().replace(/^-/, ''));
+}
+
+export function evaluateAmount(value) {
+  const text = String(value ?? '').trim();
+  if (!isAmountExpression(text)) return amount(text);
+  const tokens = text.match(/\d+(?:[.,]\d+)?|[-+*/x×÷%()]|\S/gi) || [];
+  let i = 0;
+  const peek = () => tokens[i];
+  const fail = () => { throw new Error('invalid'); };
+  const number = () => {
+    const token = tokens[i++];
+    if (!/^\d+(?:[.,]\d{1,2})?$/.test(token ?? '')) fail();
+    return Number(token.replace(',', '.'));
+  };
+  const primary = () => {
+    if (peek() === '(') { i++; const value = sum(); if (tokens[i++] !== ')') fail(); return value; }
+    return number();
+  };
+  const unary = () => {
+    if (peek() === '-') { i++; const v = unary(); return typeof v === 'object' ? { percent: -v.percent } : -v; }
+    if (peek() === '+') { i++; return unary(); }
+    const value = primary();
+    if (peek() === '%') { i++; return { percent: value }; }
+    return value;
+  };
+  const plain = v => (typeof v === 'object' ? v.percent / 100 : v);
+  const product = () => {
+    let value = unary();
+    while (/^[*/x×÷]$/i.test(peek() ?? '')) {
+      const op = tokens[i++];
+      const right = plain(unary());
+      value = plain(value);
+      value = op === '/' || op === '÷' ? value / right : value * right;
+    }
+    return value;
+  };
+  const sum = () => {
+    let value = plain(product());
+    while (peek() === '+' || peek() === '-') {
+      const op = tokens[i++];
+      const right = product();
+      const delta = typeof right === 'object' ? value * right.percent / 100 : right;
+      value = op === '+' ? value + delta : value - delta;
+    }
+    return value;
+  };
+  try {
+    const result = sum();
+    if (i !== tokens.length || !Number.isFinite(result)) return NaN;
+    const cents = Math.sign(result) * Math.round(Number((Math.abs(result) * 100).toPrecision(15)));
+    return Number.isSafeInteger(cents) ? cents / 100 : NaN;
+  } catch { return NaN; }
+}
+
 export function parseReceipt(raw, parse) {
   const text = raw.trim().replace(/^```(?:csv)?\s*\r?\n/i, '').replace(/\r?\n```\s*$/, '').trim();
   if (!text) throw new Error('Pegá el CSV o elegí un archivo.');
@@ -50,8 +111,8 @@ function findColumn(header, exact, partial, exclude = -1) {
 export function calculateShares(items, people) {
   const shares = Object.fromEntries(people.map(person => [person, 0]));
   for (const item of items) {
-    if (!item.assignedTo.length || !Number.isFinite(amount(item.price))) continue;
-    const share = amount(item.price) / item.assignedTo.length;
+    if (!item.assignedTo.length || !Number.isFinite(evaluateAmount(item.price))) continue;
+    const share = evaluateAmount(item.price) / item.assignedTo.length;
     for (const person of item.assignedTo) if (person in shares) shares[person] += share;
   }
   return shares;
@@ -60,14 +121,14 @@ export function calculateShares(items, people) {
 export function prepareBill(draft, people) {
   if (!draft.items.length) throw new Error('Agregá al menos un item.');
   const items = draft.items.map((item, index) => {
-    if (!item.name.trim() || !Number.isFinite(amount(item.price))) throw new Error(`Item ${index + 1}: completá el nombre y un precio válido.`);
+    if (!item.name.trim() || !Number.isFinite(evaluateAmount(item.price))) throw new Error(`Item ${index + 1}: completá el nombre y un precio válido.`);
     if (!item.assignedTo.length || item.assignedTo.some(p => !people.includes(p)) || new Set(item.assignedTo).size !== item.assignedTo.length) throw new Error(`Item ${index + 1}: elegí quiénes lo comparten.`);
-    return { name: item.name.trim(), price: amount(item.price), assignedTo: [...item.assignedTo] };
+    return { name: item.name.trim(), price: evaluateAmount(item.price), assignedTo: [...item.assignedTo] };
   });
   if (!people.includes(draft.payer)) throw new Error('Elegí quién pagó.');
   const date = draft.date;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(`${date}T12:00:00Z`)) || new Date(`${date}T12:00:00Z`).toISOString().slice(0, 10) !== date) throw new Error('Elegí una fecha válida.');
-  const total = amount(draft.total);
+  const total = evaluateAmount(draft.total);
   const cents = items.reduce((sum, item) => sum + Math.round(item.price * 100), 0);
   if (!Number.isFinite(total) || total <= 0) throw new Error('El total debe ser mayor que cero.');
   if (Math.round(total * 100) !== cents) throw new Error('El total de la boleta no coincide con la suma de items. Corregí los precios o el total.');

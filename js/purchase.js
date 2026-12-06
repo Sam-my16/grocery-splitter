@@ -1,4 +1,5 @@
-import { amount, parseReceipt, prepareBill, calculateShares, applyParticipants, restoreDraft, localDate } from './core.js';
+import { evaluateAmount, parseReceipt, prepareBill, calculateShares, applyParticipants, restoreDraft, localDate } from './core.js';
+import { enhanceAmountInput } from './calc.js';
 
 export function money(number) {
   return '$' + number.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -20,6 +21,7 @@ export function renderItemCards(container, items, people, onChange) {
       input.value = item[key];
       input.addEventListener('input', () => { item[key] = input.value; onChange(); });
       wrapper.append(input);
+      if (key === 'price') enhanceAmountInput(input);
       fields.append(wrapper);
     }
     const remove = document.createElement('button');
@@ -70,6 +72,8 @@ export function initPurchase({ supabase, people, isReady, onSaved, friendlyError
   let hasDraft = false;
   people.forEach(person => $('bill-payer').add(new Option(person, person)));
   $('bill-date').value = localDate();
+  enhanceAmountInput($('quick-amount'));
+  enhanceAmountInput($('bill-total'));
 
   function fields() { return Object.fromEntries(Object.entries(fieldIds).map(([key, id]) => [key, $(id).value])); }
   function currentItems() {
@@ -84,10 +88,10 @@ export function initPurchase({ supabase, people, isReady, onSaved, friendlyError
   }
   function refreshTotals() {
     const rows = currentItems();
-    const validPrices = rows.every(i => Number.isFinite(amount(i.price)));
-    const sumCents = rows.reduce((sum, i) => sum + (Number.isFinite(amount(i.price)) ? Math.round(amount(i.price) * 100) : 0), 0);
+    const validPrices = rows.every(i => Number.isFinite(evaluateAmount(i.price)));
+    const sumCents = rows.reduce((sum, i) => sum + (Number.isFinite(evaluateAmount(i.price)) ? Math.round(evaluateAmount(i.price) * 100) : 0), 0);
     $('sum-items').textContent = money(sumCents / 100);
-    const total = amount($('bill-total').value);
+    const total = evaluateAmount($('bill-total').value);
     const matches = validPrices && Number.isFinite(total) && Math.round(total * 100) === sumCents;
     $('total-match').textContent = !validPrices ? 'Revisá los precios' : !Number.isFinite(total) ? 'Completá el total' : matches ? 'Coincide' : `Diferencia: ${money(Math.abs(sumCents / 100 - total))}`;
     $('total-match').className = 'badge ' + (matches ? 'ok' : 'bad');
