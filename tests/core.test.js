@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Papa from 'papaparse';
-import { parseReceipt, prepareBill, calculateShares, pairAccount, localDate, applyParticipants, restoreDraft, displayCents, settlePlan, describeSettlementGroup, evaluateAmount, isAmountExpression } from '../js/core.js';
+import { parseReceipt, prepareBill, calculateShares, pairAccount, localDate, applyParticipants, restoreDraft, displayCents, settlePlan, describeSettlementGroup } from '../js/core.js';
 
 const people = ['Sammy', 'Nubi', 'Gabriel'];
 const item = (price, assignedTo = people) => ({ name: 'Pan', price, assignedTo });
@@ -152,27 +152,4 @@ test('settle plan is not offered when pairwise payments are already minimal', ()
   assert.equal(plan.simpler, false);
   assert.equal(plan.transfers.length, 2);
   assert.equal(settlePlan([], [], people).transfers.length, 0);
-});
-
-test('amount fields accept calculator expressions, rounded to cents', () => {
-  const cases = {
-    '1200+850+430': 2480, '3*450': 1350, '3x450': 1350, '3 × 450': 1350, '900÷4': 225,
-    '5000-15%': 4250, '100+10%+10%': 121, '200*10%': 20, '10%': 0.1, '-(10+5)': -15,
-    '(100+50)/2': 75, '1000/3': 333.33, '2/3': 0.67, '0,1+0,2': 0.3, '20,5+0,5': 21, '1,15*3': 3.45, '0,05/2': 0.03,
-    '1200': 1200, '20,50': 20.5, '-50': -50
-  };
-  for (const [input, expected] of Object.entries(cases)) assert.equal(evaluateAmount(input), expected, input);
-  for (const bad of ['', '1+', '2/0', '1.200+1', '1,234', 'abc', '(1+2', '1+2)', '3**2', '1e3+1', '12$', '5%%'])
-    assert.ok(Number.isNaN(evaluateAmount(bad)), bad);
-  assert.equal(isAmountExpression('-50'), false);
-  assert.equal(isAmountExpression('50-5'), true);
-});
-
-test('purchases built from expressions store plain numbers and still require totals to match', () => {
-  const built = prepareBill(bill({ total: '100+50', items: [item('3*50')] }), people);
-  assert.equal(built.total, 150);
-  assert.equal(built.items[0].price, 150);
-  assert.deepEqual(built.shares, { Sammy: 50, Nubi: 50, Gabriel: 50 });
-  assert.throws(() => prepareBill(bill({ total: '100+40', items: [item('3*50')] }), people), /no coincide/);
-  assert.throws(() => parseReceipt('Pan,2*50', Papa.parse), /Fila 1/);
 });

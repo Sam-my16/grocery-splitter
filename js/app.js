@@ -2,8 +2,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PEOPLE } from "./supabase-config.js";
 
-import { prepareBill, pairAccount, localDate, evaluateAmount, displayCents, settlePlan, describeSettlementGroup } from "./core.js";
-import { enhanceAmountInput } from "./calc.js";
+import { prepareBill, pairAccount, localDate, amount, displayCents, settlePlan, describeSettlementGroup } from "./core.js";
 import { initPurchase, renderItemCards } from "./purchase.js";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -392,7 +391,6 @@ async function loadHistory() {
     editTotalInput.inputMode = "decimal";
     editTotalInput.value = bill.total;
     editTotalLabel.appendChild(editTotalInput);
-    enhanceAmountInput(editTotalInput);
     const editMatchBadge = document.createElement("span");
     editMatchBadge.className = "badge";
     editTotalsRow.appendChild(editSumEl);
@@ -400,9 +398,9 @@ async function loadHistory() {
     editTotalsRow.appendChild(editMatchBadge);
 
     function checkEditMatch() {
-      const valid = editItems.every(i => Number.isFinite(evaluateAmount(i.price)));
-      const sum = editItems.reduce((s, i) => s + (Number.isFinite(evaluateAmount(i.price)) ? Math.round(evaluateAmount(i.price) * 100) : 0), 0) / 100;
-      const total = evaluateAmount(editTotalInput.value);
+      const valid = editItems.every(i => Number.isFinite(amount(i.price)));
+      const sum = editItems.reduce((s, i) => s + (Number.isFinite(amount(i.price)) ? Math.round(amount(i.price) * 100) : 0), 0) / 100;
+      const total = amount(editTotalInput.value);
       const diff = Math.abs(sum - total);
       editSumEl.textContent = `Suma de items: ${fmt(sum)}`;
       if (!valid || !Number.isFinite(total)) {
@@ -701,13 +699,12 @@ function paymentForm(debtor, creditor, net, status) {
   input.type = "text"; input.inputMode = "decimal";
   input.value = (displayCents(net) / 100).toFixed(2).replace(".", ",");
   label.append(input);
-  enhanceAmountInput(input);
   const btn = document.createElement("button");
   btn.type = "submit"; btn.className = "assign-btn"; btn.textContent = "Marcar como pagado";
   form.append(label, btn);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const paid = evaluateAmount(input.value);
+    const paid = amount(input.value);
     const cents = Math.round(paid * 100);
     if (!Number.isFinite(paid) || cents <= 0) { status.textContent = "Escribí un monto mayor que cero, con hasta dos decimales."; return; }
     if (cents > displayCents(net)) { status.textContent = `El monto no puede superar la deuda (${fmt(net)}).`; return; }
