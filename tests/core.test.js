@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Papa from 'papaparse';
-import { parseReceipt, prepareBill, calculateShares, pairAccount, localDate, applyParticipants, restoreDraft, displayCents } from '../js/core.js';
+import { parseReceipt, prepareBill, calculateShares, pairAccount, localDate, applyParticipants, restoreDraft, displayCents, settlePlan, describeSettlementGroup } from '../js/core.js';
 
 const people = ['Sammy', 'Nubi', 'Gabriel'];
 const item = (price, assignedTo = people) => ({ name: 'Pan', price, assignedTo });
@@ -114,4 +114,42 @@ test('draft restoration preserves unfinished input and rejects corrupt or obsole
   assert.equal(restoreDraft('{bad', people), null);
   assert.equal(restoreDraft('{"version":99}', people), null);
   assert.equal(restoreDraft(JSON.stringify({ ...draft, participants: ['Someone else'] }), people), null);
+});
+
+test('exact price headers win over subtotal and unit-price columns', () => {
+  const rows = parseReceipt('Producto,Precio unitario,Cantidad,Subtotal,Precio\nYerba,10,2,20,18', Papa.parse);
+  assert.deepEqual(rows, [{ name: 'Yerba', price: 18, assignedTo: [] }]);
+  assert.equal(parseReceipt('item,item_total\nPan,5', Papa.parse)[0].price, 5);
+});
+
+// A share-only bill: `payer` paid and `debtor` owes `value` of it.
+const owes = (id, debtor, payer, value) => ({ id, date: '2026-11-01', payer, total: value, shares: { [debtor]: value } });
+const applyLegs = legs => legs.map((l, i) => ({ id: 'leg' + i, from_person: l.from, to_person: l.to, amount: l.amount }));
+
+test('settle plan turns a chain of debts into one direct transfer that clears every pair', () => {
+  const bills = [owes('1', 'Sammy', 'Nubi', 100), owes('2', 'Nubi', 'Gabriel', 100)];
+  const plan = settlePlan(bills, [], people);
+  assert.equal(plan.pairwiseCount, 2);
+  assert.equal(plan.simpler, true);
+  assert.deepEqual(plan.transfers.map(({ from, to, amount }) => ({ from, to, amount })), [{ from: 'Sammy', to: 'Gabriel', amount: 100 }]);
+  const after = applyLegs(plan.transfers[0].legs);
+  for (const [a, b] of [['Sammy', 'Nubi'], ['Nubi', 'Gabriel'], ['Sammy', 'Gabriel']]) assert.equal(pairAccount(bills, after, a, b).net, 0);
+  assert.deepEqual(describeSettlementGroup(after, people), { kind: 'transfer', from: 'Sammy', to: 'Gabriel', amount: 100 });
+});
+
+test('settle plan cancels circular debts and keeps fractional shares exact', () => {
+  const bills = [owes('1', 'Sammy', 'Nubi', 1000 / 3), owes('2', 'Nubi', 'Gabriel', 50), owes('3', 'Gabriel', 'Sammy', 80)];
+  const plan = settlePlan(bills, [], people);
+  assert.equal(plan.simpler, true);
+  assert.ok(plan.cycleLegs.length === 3);
+  const legs = [...plan.cycleLegs, ...plan.transfers.flatMap(t => t.legs)];
+  for (const [a, b] of [['Sammy', 'Nubi'], ['Nubi', 'Gabriel'], ['Sammy', 'Gabriel']]) assert.equal(displayCents(pairAccount(bills, applyLegs(legs), a, b).net), 0);
+  assert.deepEqual(describeSettlementGroup(applyLegs(plan.cycleLegs), people), { kind: 'offset' });
+});
+
+test('settle plan is not offered when pairwise payments are already minimal', () => {
+  const plan = settlePlan([owes('1', 'Sammy', 'Nubi', 100), owes('2', 'Gabriel', 'Nubi', 50)], [], people);
+  assert.equal(plan.simpler, false);
+  assert.equal(plan.transfers.length, 2);
+  assert.equal(settlePlan([], [], people).transfers.length, 0);
 });

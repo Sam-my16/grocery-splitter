@@ -9,43 +9,57 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(async ({ page }) => { expect(errors.get(page)).toEqual([]); });
 
-async function openApp(page, fixtures = {}) {
-  await page.addInitScript(({ bills = [], settlements = [] }) => {
-    window.testDB = { bills, settlements, requests: [], fail: false, delay: 0 };
+async function openApp(page, fixtures = {}, { member = true } = {}) {
+  await page.addInitScript(({ bills = [], settlements = [], member }) => {
+    window.testDB = { bills, settlements, requests: [], fail: false, delay: 0, member, joinCode: 'codigo-del-hogar', listeners: [] };
     window.testClient = {
       auth: { getSession: async () => ({ data: { session: {} } }) },
+      async rpc(name, args) {
+        const db = window.testDB;
+        if (name === 'is_member') return { data: db.member, error: null };
+        if (name === 'join_household') { db.member = args.code === db.joinCode; return { data: db.member, error: null }; }
+        return { data: null, error: { message: 'rpc desconocida' } };
+      },
+      channel() {
+        const channel = { on(type, filter, callback) { window.testDB.listeners.push(callback); return channel; }, subscribe() { return channel; } };
+        return channel;
+      },
       from(table) {
         let action = 'select', payload, id;
+        const filters = [];
         const query = {
-          select() { return query; }, order() { return query; },
+          select() { return query; }, order() { return query; }, limit() { return query; },
           insert(value) { action = 'insert'; payload = value; return query; },
           update(value) { action = 'update'; payload = value; return query; },
           delete() { action = 'delete'; return query; },
-          eq(key, value) { id = value; return query; }, not() { return query; },
+          eq(key, value) { if (key === 'id') id = value; filters.push(row => row[key] === value); return query; },
+          is(key, value) { filters.push(row => (row[key] ?? null) === value); return query; },
+          not(key, op, value) { filters.push(row => (row[key] ?? null) !== value); return query; },
           then(resolve, reject) {
             return (async () => {
               const db = window.testDB;
+              const matches = row => filters.every(f => f(row));
               if (action !== 'select') {
                 db.requests.push({ table, action, payload, id });
                 await new Promise(r => setTimeout(r, db.delay));
                 if (db.fail) return { error: { message: 'Sin conexión de prueba' } };
-                if (action === 'insert') db[table].push({ ...payload, id: String(db.requests.length), created_at: '2026-10-30T12:00:00Z' });
-                if (action === 'update') db[table] = db[table].map(row => row.id === id ? { ...row, ...payload } : row);
-                if (action === 'delete') db[table] = id ? db[table].filter(row => row.id !== id) : [];
+                if (action === 'insert') for (const value of [].concat(payload)) db[table].push({ ...value, id: String(db[table].length + db.requests.length) + '-' + Math.random(), created_at: '2026-10-30T12:00:00Z' });
+                if (action === 'update') db[table] = db[table].map(row => matches(row) ? { ...row, ...payload } : row);
+                if (action === 'delete') db[table] = db[table].filter(row => !matches(row));
               }
-              return { data: JSON.parse(JSON.stringify(db[table])), error: null };
+              return { data: JSON.parse(JSON.stringify(db[table].filter(matches))), error: null };
             })().then(resolve, reject);
           }
         };
         return query;
       }
     };
-  }, fixtures);
+  }, { ...fixtures, member });
   await page.route('https://cdn.jsdelivr.net/**', route => route.fulfill({ contentType: 'text/javascript', body: 'export function createClient() { return window.testClient; }' }));
   await page.route('https://cdnjs.cloudflare.com/**', route => route.fulfill({ path: 'node_modules/papaparse/papaparse.min.js', contentType: 'text/javascript' }));
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ body: '' }));
   await page.goto('/');
-  await expect(page.locator('#auth-status')).toHaveText('Conectado');
+  if (member) await expect(page.locator('#auth-status')).toHaveText('Conectado');
 }
 
 test('quick expense validates payer, recovers draft, handles failed saves and prevents duplicates', async ({ page }, testInfo) => {
@@ -233,4 +247,94 @@ test('pending detail uses purchase titles or dates and hides paid purchases', as
   await expect(pair.locator('.balance-row strong')).toHaveText(['$4.000,00', '$500,00', '$1.500,00']);
   await expect(pair.locator('.debt-detail')).not.toContainText('Compra saldada');
   await expect(pair.locator('.debt-detail')).not.toContainText('Comida');
+});
+
+test('a new device must enter the household code before seeing any data', async ({ page }) => {
+  await openApp(page, {}, { member: false });
+  await expect(page.locator('#join-card')).toBeVisible();
+  await expect(page.locator('#auth-status')).not.toHaveText('Conectado');
+  await page.locator('#join-code').fill('incorrecto');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page.locator('#join-status')).toHaveText('Código incorrecto.');
+  await page.locator('#join-code').fill('codigo-del-hogar');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page.locator('#auth-status')).toHaveText('Conectado');
+  await expect(page.locator('#join-card')).toBeHidden();
+});
+
+const owes = (id, debtor, payer, value, title = id) => ({ id, title, date: '2026-11-01', category: 'Comida', payer, total: value, items: [{ name: title, price: value, assignedTo: [debtor] }], shares: { [debtor]: value } });
+
+test('deleted purchases go to the trash and can be restored; nothing is hard-deleted', async ({ page }) => {
+  await openApp(page, { bills: [owes('a', 'Nubi', 'Sammy', 100, 'Pizza')] });
+  await page.getByRole('button', { name: 'Historial', exact: true }).click();
+  const item = page.locator('.history-item').filter({ hasText: 'Pizza' });
+  await item.locator('summary').click();
+  page.once('dialog', dialog => dialog.accept());
+  await item.getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await expect(page.locator('#history-list')).toHaveText('Todavía no hay compras cargadas.');
+  await page.locator('#trash summary').click();
+  await expect(page.locator('#trash-list')).toContainText('Pizza');
+  await page.locator('#trash-list').getByRole('button', { name: 'Restaurar' }).click();
+  await expect(page.locator('#history-list')).toContainText('Pizza');
+  await expect(page.locator('#trash-list')).toHaveText('La papelera está vacía.');
+  const actions = await page.evaluate(() => window.testDB.requests.map(r => r.action));
+  expect(actions).not.toContain('delete');
+});
+
+test('partial payments reduce a debt and over-payments are rejected', async ({ page }) => {
+  await openApp(page, { bills: [owes('a', 'Nubi', 'Sammy', 1000 / 3)] });
+  await page.getByRole('button', { name: 'Balances', exact: true }).click();
+  const pair = page.locator('.debt-card');
+  await expect(pair.getByLabel('Monto')).toHaveValue('333,33');
+  await pair.getByLabel('Monto').fill('400');
+  await pair.getByRole('button', { name: 'Marcar como pagado' }).click();
+  await expect(pair).toContainText('no puede superar');
+  await pair.getByLabel('Monto').fill('100,5');
+  await pair.getByRole('button', { name: 'Marcar como pagado' }).click();
+  await expect(pair).toContainText('Nubi le debe $232,83 a Sammy');
+  await page.locator('.debt-card').getByRole('button', { name: 'Marcar como pagado' }).click();
+  await expect(page.locator('#pairwise-list')).toHaveText('Todo saldado entre todos.');
+  const amounts = await page.evaluate(() => window.testDB.settlements.map(s => s.amount));
+  expect(amounts).toEqual([100.5, 1000 / 3 - 100.5]);
+});
+
+test('simplified settle-up pays a chain of debts in one transfer and undoes as one', async ({ page }) => {
+  await openApp(page, { bills: [owes('a', 'Sammy', 'Nubi', 100), owes('b', 'Nubi', 'Gabriel', 100)] });
+  await page.getByRole('button', { name: 'Balances', exact: true }).click();
+  const simple = page.locator('#simple-card');
+  await expect(simple).toContainText('Sammy le paga $100,00 a Gabriel');
+  await simple.getByRole('button', { name: 'Marcar como pagado' }).click();
+  await expect(page.locator('#pairwise-list')).toHaveText('Todo saldado entre todos.');
+  await expect(simple).toBeHidden();
+  const legs = await page.evaluate(() => window.testDB.settlements);
+  expect(legs).toHaveLength(2);
+  expect(legs[0].group_id).toBeTruthy();
+  expect(legs[1].group_id).toBe(legs[0].group_id);
+  await expect(page.locator('#payments-list .settle-row')).toHaveCount(1);
+  await expect(page.locator('#payments-list')).toContainText('Sammy le pagó $100,00 a Gabriel (saldo simplificado)');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Deshacer', exact: true }).click();
+  await expect(page.locator('#pairwise-list')).toContainText('Sammy le debe $100,00 a Nubi');
+  await expect(page.locator('#pairwise-list')).toContainText('Nubi le debe $100,00 a Gabriel');
+});
+
+test('changes from other devices refresh the lists, but never under an open edit', async ({ page }) => {
+  await openApp(page, { bills: [owes('a', 'Nubi', 'Sammy', 100, 'Pizza')] });
+  await page.getByRole('button', { name: 'Historial', exact: true }).click();
+  const remoteInsert = title => page.evaluate(title => {
+    window.testDB.bills.unshift({ id: title, title, date: '2026-11-02', category: 'Comida', payer: 'Nubi', total: 10, items: [], shares: { Sammy: 10 } });
+    window.testDB.listeners.forEach(listener => listener({}));
+  }, title);
+  await remoteInsert('Helado');
+  await expect(page.locator('#history-list')).toContainText('Helado');
+  const pizza = page.locator('.history-item').filter({ hasText: 'Pizza' });
+  await pizza.locator('summary').click();
+  await pizza.getByRole('button', { name: 'Editar', exact: true }).click();
+  await remoteInsert('Café');
+  await expect(page.locator('#refresh-banner')).toBeVisible();
+  await expect(page.locator('#history-list')).not.toContainText('Café');
+  await expect(pizza.locator('.edit-form')).toBeVisible();
+  await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+  await expect(page.locator('#history-list')).toContainText('Café');
+  await expect(page.locator('#refresh-banner')).toBeHidden();
 });

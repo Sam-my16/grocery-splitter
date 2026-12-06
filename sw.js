@@ -1,9 +1,9 @@
-const CACHE_NAME = "cuentas-claras-v4";
+const CACHE_NAME = "cuentas-claras-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./css/style.css?v=13",
-  "./js/app.js?v=23",
+  "./css/style.css?v=14",
+  "./js/app.js?v=24",
   "./js/core.js",
   "./js/purchase.js",
   "./js/supabase-config.js",
@@ -11,6 +11,9 @@ const APP_SHELL = [
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ];
+// Third-party files whose URLs pin an exact version never change, so they can
+// be served from the cache and keep the installed app working offline.
+const PINNED_CDNS = ["https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -28,23 +31,32 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+function store(request, response) {
+  if (response.ok) {
+    const clone = response.clone();
+    caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+  }
+  return response;
+}
+
 self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
-  // Nunca cachear llamadas a Supabase: los datos siempre tienen que ser frescos.
+
+  if (PINNED_CDNS.includes(url.origin)) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => cached || fetch(event.request).then((r) => store(event.request, r)))
+    );
+    return;
+  }
+  // Supabase and anything else external: always live data, never cached.
   if (url.origin !== self.location.origin) return;
 
+  // Own files: network first, so every module of a new deploy arrives together
+  // (cache-first served a new app.js with an old core.js after deploys).
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const network = fetch(event.request)
-        .then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
+    fetch(event.request)
+      .then((response) => store(event.request, response))
+      .catch(() => caches.match(event.request).then((cached) => cached || Response.error()))
   );
 });

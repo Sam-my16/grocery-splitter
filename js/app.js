@@ -1,7 +1,8 @@
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+// Pinned: an unpinned "@2" could change under the app without a deploy.
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PEOPLE } from "./supabase-config.js";
 
-import { prepareBill, pairAccount, localDate, amount } from "./core.js";
+import { prepareBill, pairAccount, localDate, amount, displayCents, settlePlan, describeSettlementGroup } from "./core.js";
 import { initPurchase, renderItemCards } from "./purchase.js";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -27,11 +28,70 @@ function friendlyError(error) {
       return;
     }
   }
+  const { data: member, error } = await supabase.rpc("is_member");
+  if (error) { statusEl.textContent = friendlyError(error); return; }
+  if (member) start();
+  else { statusEl.textContent = ""; document.getElementById("join-card").hidden = false; document.getElementById("join-code").focus(); }
+})();
+
+document.getElementById("join-card").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = document.getElementById("join-btn");
+  const status = document.getElementById("join-status");
+  const code = document.getElementById("join-code").value.trim();
+  if (!code || button.disabled) return;
+  button.disabled = true; status.textContent = "Verificando…";
+  try {
+    const { data: joined, error } = await supabase.rpc("join_household", { code });
+    if (error) throw error;
+    if (!joined) { status.textContent = "Código incorrecto."; return; }
+    document.getElementById("join-card").hidden = true;
+    status.textContent = "";
+    start();
+  } catch (error) { status.textContent = friendlyError(error); }
+  finally { button.disabled = false; }
+});
+
+function start() {
   ready = true;
   statusEl.textContent = "Conectado";
-  loadHistory();
-  loadBalances();
-})();
+  refreshAll();
+  watchForChanges();
+}
+
+function refreshAll() {
+  document.getElementById("refresh-banner").hidden = true;
+  return Promise.all([loadHistory(), loadBalances(), loadTrash()]);
+}
+
+// ---------- Live updates ----------
+// Re-rendering wipes half-typed edits and open panels, so while someone is
+// working on a list the change is announced instead of applied.
+function isBusy() {
+  const active = document.activeElement;
+  const typing = active?.matches?.("input, select, textarea") && active.closest("#history, #balances");
+  const editing = [...document.querySelectorAll("#history-list .edit-form")].some(form => !form.hidden);
+  return Boolean(typing || editing);
+}
+
+let refreshTimer;
+function onRemoteChange() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    if (isBusy()) document.getElementById("refresh-banner").hidden = false;
+    else refreshAll();
+  }, 400);
+}
+
+function watchForChanges() {
+  supabase.channel("household")
+    .on("postgres_changes", { event: "*", schema: "public", table: "bills" }, onRemoteChange)
+    .on("postgres_changes", { event: "*", schema: "public", table: "settlements" }, onRemoteChange)
+    .subscribe();
+  // Phones suspend sockets in the background; catch up when the app comes back.
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") onRemoteChange(); });
+}
+document.getElementById("refresh-btn").addEventListener("click", refreshAll);
 
 // ---------- Person colors ----------
 const PERSON_PALETTE = ["oklch(68% 0.17 45)", "oklch(62% 0.17 310)", "oklch(62% 0.15 230)", "oklch(62% 0.16 190)"];
@@ -158,6 +218,7 @@ async function loadHistory() {
   const { data: bills, error } = await supabase
     .from("bills")
     .select("*")
+    .is("deleted_at", null)
     .order("date", { ascending: false });
 
   if (error) {
@@ -243,7 +304,7 @@ async function loadHistory() {
     actions.style.gap = "0.5rem";
 
     const editForm = document.createElement("div");
-    editForm.className = "row";
+    editForm.className = "row edit-form";
     editForm.hidden = true;
 
     const titleLabel = document.createElement("label");
@@ -398,8 +459,8 @@ async function loadHistory() {
     delBtn.className = "assign-btn";
     delBtn.addEventListener("click", async (e) => {
       e.preventDefault();
-      if (!confirm("¿Eliminar esta compra?")) return;
-      await runMutation(delBtn, editStatus, () => supabase.from("bills").delete().eq("id", bill.id), () => { loadHistory(); loadBalances(); });
+      if (!confirm("¿Eliminar esta compra? Va a quedar en la Papelera.")) return;
+      await runMutation(delBtn, editStatus, () => supabase.from("bills").update({ deleted_at: new Date().toISOString() }).eq("id", bill.id), refreshAll);
     });
     actions.appendChild(delBtn);
     details.appendChild(actions);
@@ -486,24 +547,50 @@ document.getElementById("export-csv-btn").addEventListener("click", () => {
 });
 
 document.getElementById("clear-payments-btn").addEventListener("click", async () => {
-  if (!confirm("¿Eliminar todos los pagos registrados? Esta acción no se puede deshacer.")) return;
+  if (!confirm("¿Deshacer todos los pagos registrados? Las deudas vuelven a aparecer.")) return;
   await runMutation(document.getElementById("clear-payments-btn"), document.getElementById("payments-status"),
-    () => supabase.from("settlements").delete().not("id", "is", null), loadBalances);
+    () => supabase.from("settlements").update({ deleted_at: new Date().toISOString() }).is("deleted_at", null), loadBalances);
 });
+
+// ---------- Trash ----------
+async function loadTrash() {
+  const el = document.getElementById("trash-list");
+  const { data: bills, error } = await supabase.from("bills").select("id,date,title,payer,total,deleted_at")
+    .not("deleted_at", "is", null).order("deleted_at", { ascending: false }).limit(20);
+  if (error) { el.textContent = friendlyError(error); return; }
+  el.innerHTML = "";
+  if (!bills?.length) { el.textContent = "La papelera está vacía."; return; }
+  bills.forEach((bill) => {
+    const row = document.createElement("div");
+    row.className = "settle-row";
+    const text = document.createElement("span");
+    text.textContent = `${bill.title ? bill.title + " " : ""}(${bill.date}) — pagó ${bill.payer} ${fmt(Number(bill.total))}`;
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "assign-btn"; btn.textContent = "Restaurar";
+    const status = document.createElement("p");
+    status.className = "hint error-text"; status.setAttribute("role", "status");
+    btn.addEventListener("click", () => runMutation(btn, status,
+      () => supabase.from("bills").update({ deleted_at: null }).eq("id", bill.id), refreshAll));
+    row.append(text, btn, status);
+    el.appendChild(row);
+  });
+}
 
 // ---------- Balances ----------
 async function loadBalances() {
   const pairEl = document.getElementById("pairwise-list");
   const paymentsEl = document.getElementById("payments-list");
+  const simpleCard = document.getElementById("simple-card");
 
   const [{ data: bills, error: billsErr }, { data: payments, error: paysErr }] = await Promise.all([
-    supabase.from("bills").select("id,date,title,category,payer,total,shares"),
-    supabase.from("settlements").select("*").order("created_at", { ascending: false })
+    supabase.from("bills").select("id,date,title,category,payer,total,shares").is("deleted_at", null),
+    supabase.from("settlements").select("*").is("deleted_at", null).order("created_at", { ascending: false })
   ]);
 
   if (billsErr || paysErr) {
     pairEl.textContent = friendlyError(billsErr || paysErr);
     paymentsEl.textContent = friendlyError(billsErr || paysErr);
+    simpleCard.hidden = true;
     return;
   }
 
@@ -522,13 +609,9 @@ async function loadBalances() {
     top.className = "settle-row";
     const text = document.createElement("strong");
     text.textContent = `${debtor} le debe ${fmt(detail.net)} a ${creditor}`;
-    const btn = document.createElement("button");
-    btn.type = "button"; btn.className = "assign-btn"; btn.textContent = "Marcar como pagado";
     const status = document.createElement("p");
     status.className = "hint error-text"; status.setAttribute("role", "status");
-    btn.addEventListener("click", () => runMutation(btn, status,
-      () => supabase.from("settlements").insert({ from_person: debtor, to_person: creditor, amount: detail.net }), loadBalances));
-    top.append(text, btn);
+    top.append(text, paymentForm(debtor, creditor, detail.net, status));
     row.append(top, renderDebtDetail(detail), status);
     pairEl.appendChild(row);
   });
@@ -536,28 +619,38 @@ async function loadBalances() {
     pairEl.textContent = "Todo saldado entre todos.";
   }
 
-  // Recorded payments (audit trail, with undo)
+  renderSimplePlan(settlePlan(bills || [], payments || [], PEOPLE));
+
+  // Recorded payments (audit trail, with undo). Legs of one simplified payment
+  // are shown and undone together.
   paymentsEl.innerHTML = "";
   if (!payments || payments.length === 0) {
     paymentsEl.textContent = "Todavía no se registraron pagos.";
     return;
   }
+  const groups = [];
   payments.forEach((s) => {
+    const group = s.group_id && groups.find(g => g.id === s.group_id);
+    if (group) group.rows.push(s);
+    else groups.push({ id: s.group_id || null, rows: [s] });
+  });
+  groups.forEach((group) => {
     const row = document.createElement("div");
     row.className = "settle-row";
     const text = document.createElement("span");
-    text.textContent = `${s.from_person} le pagó ${fmt(s.amount)} a ${s.to_person}`;
+    text.textContent = describePayment(group.rows);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "assign-btn";
     btn.textContent = "Deshacer";
-    btn.addEventListener("click", async () => {
-      if (!confirm("¿Deshacer este pago?")) return;
-      await runMutation(btn, status, () => supabase.from("settlements").delete().eq("id", s.id), loadBalances);
-    });
     const status = document.createElement("p");
     status.className = "hint error-text";
     status.setAttribute("role", "status");
+    btn.addEventListener("click", async () => {
+      if (!confirm("¿Deshacer este pago?")) return;
+      const undo = supabase.from("settlements").update({ deleted_at: new Date().toISOString() });
+      await runMutation(btn, status, () => group.id ? undo.eq("group_id", group.id) : undo.eq("id", group.rows[0].id), loadBalances);
+    });
     row.append(text, btn, status);
     paymentsEl.appendChild(row);
   });
@@ -567,6 +660,77 @@ async function loadBalances() {
     visibleCount: 2,
     moreLabel: "Mostrar todos los pagos",
     lessLabel: "Mostrar menos"
+  });
+}
+
+function describePayment(rows) {
+  if (rows.length === 1) return `${rows[0].from_person} le pagó ${fmt(Number(rows[0].amount))} a ${rows[0].to_person}`;
+  const summary = describeSettlementGroup(rows, PEOPLE);
+  if (summary.kind === "transfer") return `${summary.from} le pagó ${fmt(summary.amount)} a ${summary.to} (saldo simplificado)`;
+  if (summary.kind === "offset") return "Compensación de deudas en círculo";
+  return rows.map(r => `${r.from_person} → ${r.to_person} ${fmt(Number(r.amount))}`).join(" · ");
+}
+
+// Records a full or partial payment. A full payment stores the unrounded
+// balance so that fractional shares clear exactly.
+function paymentForm(debtor, creditor, net, status) {
+  const form = document.createElement("form");
+  form.className = "pay-form";
+  form.noValidate = true;
+  const label = document.createElement("label");
+  label.textContent = "Monto ";
+  const input = document.createElement("input");
+  input.type = "text"; input.inputMode = "decimal";
+  input.value = (displayCents(net) / 100).toFixed(2).replace(".", ",");
+  label.append(input);
+  const btn = document.createElement("button");
+  btn.type = "submit"; btn.className = "assign-btn"; btn.textContent = "Marcar como pagado";
+  form.append(label, btn);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const paid = amount(input.value);
+    const cents = Math.round(paid * 100);
+    if (!Number.isFinite(paid) || cents <= 0) { status.textContent = "Escribí un monto mayor que cero, con hasta dos decimales."; return; }
+    if (cents > displayCents(net)) { status.textContent = `El monto no puede superar la deuda (${fmt(net)}).`; return; }
+    const value = cents === displayCents(net) ? net : paid;
+    runMutation(btn, status, () => supabase.from("settlements").insert({ from_person: debtor, to_person: creditor, amount: value }), loadBalances);
+  });
+  return form;
+}
+
+function renderSimplePlan(plan) {
+  const card = document.getElementById("simple-card");
+  const list = document.getElementById("simple-list");
+  list.innerHTML = "";
+  card.hidden = !plan.simpler;
+  if (!plan.simpler) return;
+  const record = (btn, status, legs) => runMutation(btn, status, () => {
+    const group_id = crypto.randomUUID();
+    return supabase.from("settlements").insert(legs.map(l => ({ from_person: l.from, to_person: l.to, amount: l.amount, group_id })));
+  }, loadBalances);
+  // Circular debts are cancelled together with the first transfer, or alone if nothing else is owed.
+  const rows = plan.transfers.length
+    ? plan.transfers.map((t, i) => ({ text: `${t.from} le paga ${fmt(t.amount)} a ${t.to}`, legs: i === 0 ? [...plan.cycleLegs, ...t.legs] : t.legs }))
+    : [{ text: "Las deudas se compensan en círculo: nadie tiene que transferir.", legs: plan.cycleLegs, button: "Compensar" }];
+  rows.forEach(({ text, legs, button }) => {
+    const row = document.createElement("div");
+    row.className = "settle-row";
+    const label = document.createElement("strong");
+    label.textContent = text;
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "assign-btn"; btn.textContent = button || "Marcar como pagado";
+    const status = document.createElement("p");
+    status.className = "hint error-text"; status.setAttribute("role", "status");
+    btn.addEventListener("click", () => record(btn, status, legs));
+    row.append(label, btn);
+    if (legs.length > 1) {
+      const note = document.createElement("p");
+      note.className = "hint simple-legs";
+      note.textContent = "Cubre: " + legs.map(l => `${l.from} → ${l.to} ${fmt(l.amount)}`).join(" · ");
+      row.append(note);
+    }
+    row.append(status);
+    list.appendChild(row);
   });
 }
 

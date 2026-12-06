@@ -1,6 +1,11 @@
--- Instalación nueva: Project -> SQL Editor -> New query -> pegar todo esto -> Run.
+-- Instalación nueva, en dos pasos (Project -> SQL Editor -> New query):
+--   1. Pegá y corré este archivo (crea las tablas).
+--   2. Pegá migrations/2026-12-household-softdelete.sql, cambiá el código del
+--      hogar y corrélo (permisos, papelera, registro de cambios, tiempo real).
+-- Sin el paso 2 las tablas quedan con RLS activado y sin políticas: la app no
+-- puede leer ni escribir nada.
 
-create table public.bills (
+create table if not exists public.bills (
   id uuid primary key default gen_random_uuid(),
   date date not null,
   payer text not null,
@@ -9,46 +14,23 @@ create table public.bills (
   shares jsonb not null,
   title text,
   category text,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  deleted_at timestamptz
 );
-
 alter table public.bills enable row level security;
 
--- Cualquier usuario logueado (incluye el login anónimo) puede leer/escribir.
--- Alcanza para una app de 3 personas de confianza.
-create policy "Allow all for authenticated users"
-on public.bills
-for all
-to authenticated
-using (true)
-with check (true);
-
--- Si ya habías corrido este script antes de que existiera la columna
--- "title", corré sólo esta línea en vez de todo lo de arriba:
--- alter table public.bills add column if not exists title text;
-
--- Pagos registrados manualmente ("Marcar como pagado" en la app), para
--- descontar deudas ya saldadas sin borrar el historial de compras.
-create table public.settlements (
+-- Pagos registrados ("Marcar como pagado"): descuentan deudas sin borrar compras.
+-- group_id une los tramos de un pago simplificado (A le paga a C en nombre de B).
+create table if not exists public.settlements (
   id uuid primary key default gen_random_uuid(),
   from_person text not null,
   to_person text not null,
   amount numeric not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  group_id uuid
 );
-
 alter table public.settlements enable row level security;
-
-create policy "Allow all for authenticated users"
-on public.settlements
-for all
-to authenticated
-using (true)
-with check (true);
-
--- Si ya habías corrido este script antes de que existiera la columna
--- "category", corré sólo esta línea en vez de todo lo de arriba:
--- alter table public.bills add column if not exists category text;
 
 -- Si cambiás el nombre de alguna persona en js/supabase-config.js (el
 -- array PEOPLE), corré esto UNA VEZ para que las compras y pagos ya

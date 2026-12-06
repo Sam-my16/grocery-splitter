@@ -494,3 +494,8 @@ summary { cursor: pointer; min-height: 44px; padding: 0.6rem 0; }
   .history-item summary { flex-wrap: wrap; }
   .history-item ul { padding-left: 1rem; overflow-wrap: anywhere; }
 }
+.refresh-banner { display: flex; justify-content: center; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.inline-heading { display: inline; margin: 0; }
+.pay-form { display: flex; align-items: flex-end; gap: 0.5rem; flex-wrap: wrap; }
+.pay-form input { width: 8rem; }
+.simple-legs { margin: 0.25rem 0 0; font-size: 0.85rem; }

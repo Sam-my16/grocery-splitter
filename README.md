@@ -30,8 +30,14 @@ balances become opaque after a few months of purchases and partial payments.
 - **Explainable balances.** For each pair of people, *Ver detalle* lists the specific
   purchases that make up the outstanding debt, after netting purchases in both directions
   and recorded payments.
-- **Settlements without losing history.** *Mark as paid* records a transfer instead of
-  deleting bills; it can be undone.
+- **Settlements without losing history.** *Mark as paid* records a full or partial transfer
+  instead of deleting bills; it can be undone.
+- **Simplest way to settle.** When pairwise debts form a chain or a cycle, the app proposes
+  fewer transfers (A pays C on behalf of B). Each one is stored as the pairwise payments it
+  covers, so every pairwise explanation stays valid, and it is undone as a unit.
+- **Live updates** across phones, without wiping an edit in progress.
+- **Nothing is hard-deleted.** Deleted purchases go to a trash and can be restored; the
+  database refuses deletes and logs every change.
 - **History** grouped by month, editable after the fact, exportable to CSV; monthly spend by
   category.
 - **Draft recovery**: unfinished entries survive reloads (local only).
@@ -66,11 +72,19 @@ Pages, a service worker for installability, cache-busted asset URLs to avoid sta
 caches. Supabase provides shared state across devices with anonymous sign-in, so housemates
 don't need accounts.
 
-**Testing.** 13 unit tests (`node:test`) cover the money and balance rules — malformed CSVs,
-fractional shares, half-cent ties, both debt directions, excess payments, corrupted drafts.
-7 Playwright end-to-end tests run on desktop and mobile viewports against a **mocked
+**Access control.** A device joins the household once with a shared code, checked by a
+`security definer` function so the code itself is never readable. Row Level Security only
+lets household members read, insert and update; there is no delete policy, and a trigger
+copies every change into an audit log that only the database owner can read.
+
+**Testing.** 17 unit tests (`node:test`) cover the money and balance rules — malformed CSVs,
+fractional shares, half-cent ties, both debt directions, excess payments, corrupted drafts,
+and the settle-up plan (chains, cycles, exact clearing of fractional balances).
+12 Playwright end-to-end tests run on desktop and mobile viewports against a **mocked
 Supabase**, covering failed and repeated saves, keyboard-only assignment, unavailable
-`localStorage` and safe rendering of user-provided titles.
+`localStorage`, safe rendering of user-provided titles, the join code, trash and restore,
+partial and simplified payments, and live refresh. Both suites run on every push in GitHub
+Actions.
 
 ## How it was built
 
@@ -96,10 +110,9 @@ core invariants (totals match, balances reconcile) were the most valuable part.
 
 ## Known limitations
 
-- **Access control is minimal by design.** Row Level Security allows any authenticated
-  (including anonymous) session to read and write. This is acceptable for a private app shared
-  by three trusted people, but anyone with the URL could access the data; per-household access
-  control is the next step before any wider use.
+- **One household per database.** Access is a single shared join code; there is no
+  per-person login, so the audit log records anonymous device IDs, not names. The code is
+  only as strong as its length (attempts are slowed, not rate-limited).
 - Splits are equal among the people sharing an item (no weights).
 - Drafts are stored per device and not synced.
 
@@ -118,13 +131,16 @@ npm run test:ui   # Playwright E2E (local server on :4173, mocked Supabase)
 
 1. Create a [Supabase](https://supabase.com/) project (free tier is enough) and enable
    **Authentication → Anonymous Sign-Ins**.
-2. Run [`supabase.sql`](supabase.sql) in the SQL editor to create the `bills` and
-   `settlements` tables and their RLS policies.
+2. In the SQL editor, run [`supabase.sql`](supabase.sql) (tables), then
+   [`migrations/2026-12-household-softdelete.sql`](migrations/2026-12-household-softdelete.sql)
+   after replacing the household code in it (access rules, trash, audit log, realtime).
+   Existing installs only need the migration — run it **before** deploying this version.
 3. Put the project URL and anon key in [`js/supabase-config.js`](js/supabase-config.js)
    (the anon key is public by design; access is governed by RLS). Edit the `PEOPLE` array
    there to set the household members.
 4. Enable GitHub Pages (**Settings → Pages → Deploy from branch `main` / root**).
-5. On a phone, use *Add to Home Screen* (iOS) or *Install app* (Android).
+5. On a phone, use *Add to Home Screen* (iOS) or *Install app* (Android), and enter the
+   household code once.
 
 If the app reports a connection or date error, check that the device clock is set
 automatically — Supabase's anonymous auth tokens are time-sensitive.

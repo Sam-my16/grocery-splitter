@@ -23,9 +23,9 @@ export function parseReceipt(raw, parse) {
   const errors = result.errors.filter(e => e.code !== 'UndetectableDelimiter');
   if (errors.length) throw new Error(`No se pudo leer el CSV: ${errors[0].message}`);
   const rows = result.data;
-  const header = rows[0]?.map(cell => String(cell).trim()) || [];
-  const nameColumn = header.findIndex(cell => /item|producto|nombre/i.test(cell));
-  const priceColumn = header.findIndex(cell => /price|precio|final|total/i.test(cell));
+  const header = rows[0]?.map(cell => String(cell).trim().toLowerCase()) || [];
+  const nameColumn = findColumn(header, ['item', 'producto', 'nombre', 'name', 'descripcion', 'descripción'], /item|producto|nombre/);
+  const priceColumn = findColumn(header, ['price', 'precio', 'precio final', 'final', 'total', 'importe'], /price|precio|final|total/, nameColumn);
   const hasHeader = nameColumn >= 0 && priceColumn >= 0;
   const start = hasHeader ? 1 : 0;
   if (rows.length <= start) throw new Error('Agregá al menos un item debajo del encabezado.');
@@ -37,6 +37,14 @@ export function parseReceipt(raw, parse) {
     if (!name || !Number.isFinite(price)) throw new Error(`Fila ${line}: falta el nombre o el precio no es válido. Usá hasta dos decimales, sin símbolo de moneda ni separador de miles.`);
     return { name, price, assignedTo: [] };
   });
+}
+
+// Exact header names win over partial matches, so "subtotal" or "precio unitario"
+// columns next to a real "precio" column are never picked by accident.
+function findColumn(header, exact, partial, exclude = -1) {
+  const exactIndex = header.findIndex((cell, i) => i !== exclude && exact.includes(cell));
+  if (exactIndex >= 0) return exactIndex;
+  return header.findIndex((cell, i) => i !== exclude && partial.test(cell) && !/sub|unit/.test(cell));
 }
 
 export function calculateShares(items, people) {
@@ -118,4 +126,85 @@ export function pairAccount(bills, payments, person, other) {
   // An excess reverse payment may create debt with no purchase behind it.
   if (displayCents(remaining) > 0) pending.push({ kind: 'payment', title: 'Saldo por pagos', amount: displayCents(remaining) / 100 });
   return { purchasesOwed, purchasesOffset, paymentsSent, paymentsReceived, net, entries, pending };
+}
+
+// Fewest transfers that settle every pairwise balance. Each transfer keeps the
+// pairwise legs it pays (e.g. A pays C on behalf of B = legs A→B and B→C), so
+// recording them as ordinary settlements keeps every pairwise explanation valid.
+// Legs that consume a whole pairwise balance use its unrounded value to clear it exactly.
+export function settlePlan(bills, payments, people) {
+  const edges = new Map();
+  const key = (from, to) => `${from}\u0000${to}`;
+  for (let i = 0; i < people.length; i++) {
+    for (let j = i + 1; j < people.length; j++) {
+      const [a, b] = [people[i], people[j]];
+      const net = pairAccount(bills, payments, a, b).net;
+      const cents = displayCents(net);
+      if (cents > 0) edges.set(key(a, b), { from: a, to: b, cents, exact: net });
+      if (cents < 0) edges.set(key(b, a), { from: b, to: a, cents: -cents, exact: -net });
+    }
+  }
+  const pairwiseCount = edges.size;
+  const outgoing = person => people.map(to => edges.get(key(person, to))).filter(e => e && e.cents > 0);
+  const take = (edge, cents) => {
+    const amount = cents === edge.cents ? edge.exact : cents / 100;
+    edge.cents -= cents; edge.exact -= amount;
+    return { from: edge.from, to: edge.to, amount };
+  };
+
+  // Debts that go around in a circle cancel without anyone moving money.
+  const cycleLegs = [];
+  for (let cycle = findCycle(people, outgoing); cycle; cycle = findCycle(people, outgoing)) {
+    const cents = Math.min(...cycle.map(e => e.cents));
+    for (const edge of cycle) cycleLegs.push(take(edge, cents));
+  }
+
+  const transfers = [];
+  for (;;) {
+    const hasIncoming = new Set([...edges.values()].filter(e => e.cents > 0).map(e => e.to));
+    const source = people.find(p => outgoing(p).length && !hasIncoming.has(p));
+    if (!source) break;
+    const path = [];
+    for (let next = outgoing(source); next.length; next = outgoing(path.at(-1).to)) path.push(next[0]);
+    const cents = Math.min(...path.map(e => e.cents));
+    const to = path.at(-1).to;
+    let transfer = transfers.find(t => t.from === source && t.to === to);
+    if (!transfer) transfers.push(transfer = { from: source, to, cents: 0, legs: [] });
+    transfer.cents += cents;
+    for (const edge of path) transfer.legs.push(take(edge, cents));
+  }
+  return {
+    pairwiseCount,
+    cycleLegs,
+    transfers: transfers.map(({ cents, ...t }) => ({ ...t, amount: cents / 100 })),
+    simpler: cycleLegs.length > 0 || transfers.length < pairwiseCount
+  };
+}
+
+function findCycle(people, outgoing) {
+  const visit = (person, path) => {
+    for (const edge of outgoing(person)) {
+      const start = path.findIndex(e => e.from === edge.to);
+      if (start >= 0) return [...path.slice(start), edge];
+      const found = visit(edge.to, [...path, edge]);
+      if (found) return found;
+    }
+    return null;
+  };
+  for (const person of people) { const cycle = visit(person, []); if (cycle) return cycle; }
+  return null;
+}
+
+// How a group of recorded settlements reads to people: who actually moved money.
+export function describeSettlementGroup(rows, people) {
+  const net = Object.fromEntries(people.map(p => [p, 0]));
+  for (const row of rows) {
+    const cents = Math.round(Number(row.amount) * 100);
+    if (row.from_person in net) net[row.from_person] -= cents;
+    if (row.to_person in net) net[row.to_person] += cents;
+  }
+  const payers = people.filter(p => net[p] < 0), receivers = people.filter(p => net[p] > 0);
+  if (!payers.length && !receivers.length) return { kind: 'offset' };
+  if (payers.length === 1 && receivers.length === 1) return { kind: 'transfer', from: payers[0], to: receivers[0], amount: net[receivers[0]] / 100 };
+  return { kind: 'mixed' };
 }

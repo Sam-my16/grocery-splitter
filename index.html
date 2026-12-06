@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Cuentas Claras">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=13">
+<link rel="stylesheet" href="css/style.css?v=14">
 <script>
   (function () {
     var stored;
@@ -42,6 +42,18 @@
 
 <main>
   <div id="auth-status" class="status-bar"></div>
+  <div id="refresh-banner" class="status-bar refresh-banner" hidden>
+    <span>Hay cambios nuevos de otra persona.</span>
+    <button type="button" id="refresh-btn" class="assign-btn">Actualizar</button>
+  </div>
+
+  <form id="join-card" class="card" hidden novalidate>
+    <h2>Entrá al hogar</h2>
+    <p class="hint">Escribí el código del hogar. Se pide una sola vez por dispositivo.</p>
+    <label>Código<input type="password" id="join-code" autocomplete="current-password" required></label>
+    <div class="row"><button type="submit" id="join-btn" class="primary">Entrar</button></div>
+    <p id="join-status" class="hint error-text" role="status"></p>
+  </form>
 
   <!-- NEW BILL TAB -->
   <section id="new-bill" class="tab-panel active">
@@ -118,6 +130,13 @@
       </div>
       <div id="history-list">Cargando...</div>
     </div>
+    <div class="card">
+      <details id="trash">
+        <summary><h2 class="inline-heading">Papelera</h2></summary>
+        <p class="hint">Las compras eliminadas quedan acá y se pueden restaurar.</p>
+        <div id="trash-list">Cargando...</div>
+      </details>
+    </div>
   </section>
 
   <!-- BALANCES TAB -->
@@ -126,10 +145,15 @@
       <h2>Quién le debe a quién (total)</h2>
       <div id="pairwise-list">Cargando...</div>
     </div>
+    <div class="card" id="simple-card" hidden>
+      <h2>Forma más simple de saldar</h2>
+      <p class="hint">Menos transferencias para quedar todos a cero. Al marcarla como pagada, se descuenta de cada deuda de arriba.</p>
+      <div id="simple-list"></div>
+    </div>
     <div class="card">
       <div class="row" style="justify-content: space-between; margin-top: 0;">
         <h2>Pagos registrados</h2>
-        <button id="clear-payments-btn" class="assign-btn">Eliminar todos</button>
+        <button id="clear-payments-btn" class="assign-btn">Deshacer todos</button>
       </div>
       <p id="payments-status" class="hint error-text" role="status"></p>
       <div id="payments-list">Cargando...</div>
@@ -138,7 +162,7 @@
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<script type="module" src="js/app.js?v=23"></script>
+<script type="module" src="js/app.js?v=24"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js"));
