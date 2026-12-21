@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Papa from 'papaparse';
-import { parseReceipt, prepareBill, calculateShares, pairAccount, localDate, applyParticipants, restoreDraft, displayCents, settlePlan, describeSettlementGroup, personBalance, balanceState, copyAmount, billImpact, reminderText, whatsappUrl, formatMoney } from '../js/core.js';
+import { parseReceipt, prepareBill, calculateShares, pairAccount, localDate, applyParticipants, restoreDraft, displayCents, settlePlan, describeSettlementGroup, personBalance, balanceState, copyAmount, billImpact, reminderText, whatsappUrl, formatMoney, mercadoPagoUrl } from '../js/core.js';
 
 const people = ['Sammy', 'Nubi', 'Gabriel'];
 const item = (price, assignedTo = people) => ({ name: 'Pan', price, assignedTo });
@@ -199,6 +199,10 @@ test('whatsapp link encodes the whole message', () => {
   const url = whatsappUrl('Holis, me debes $5 de Pan & Queso?, no te olvides 🙂');
   assert.ok(url.startsWith('https://wa.me/?text='));
   assert.equal(decodeURIComponent(url.split('text=')[1]), 'Holis, me debes $5 de Pan & Queso?, no te olvides 🙂');
+});
+
+test('mercado pago link opens the app', () => {
+  assert.equal(mercadoPagoUrl(), 'mercadopago://');
 });
 
 test('money format matches the app display', () => {

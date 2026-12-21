@@ -30,7 +30,7 @@ test('home lists each person with copy and reminder actions', async ({ page }) =
   const nubi = page.locator('#home-people .person-row', { hasText: 'Nubi' });
   await expect(nubi).toContainText('Le debés');
   await expect(nubi).toContainText('$100,00');
-  await expect(nubi.getByRole('button', { name: /^Copiar/ })).toBeVisible();
+  await expect(nubi.getByRole('button', { name: 'Ir a MP para pagarle a Nubi: copia el monto y abre Mercado Pago' })).toBeVisible();
   await expect(nubi.getByRole('link', { name: /Recordale/ })).toHaveCount(0);
   const gabriel = page.locator('#home-people .person-row', { hasText: 'Gabriel' });
   await expect(gabriel).toContainText('Te debe');

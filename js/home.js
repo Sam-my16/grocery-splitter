@@ -1,5 +1,5 @@
 // Inicio: the device owner's balance, each pairwise balance and recent purchases.
-import { personBalance, balanceState, billImpact, copyAmount, reminderText, whatsappUrl, formatMoney } from "./core.js";
+import { personBalance, balanceState, billImpact, copyAmount, reminderText, whatsappUrl, formatMoney, mercadoPagoUrl } from "./core.js";
 
 const CATEGORY_ICON = { Supermercado: "🛒", Salidas: "🍿", Comida: "🍕" };
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -40,13 +40,13 @@ function icon(id) {
 
 const timers = new WeakMap();
 // Copies the bare amount a transfer form accepts. The label says what is copied;
-// the status next to it announces the outcome.
-export function copyButton(value, whose, label = "Copiar") {
+// the status next to it announces the outcome. `then` runs only after a successful copy.
+function copyControl(value, label, hiddenName, then) {
   const wrap = el("span", "copy");
   const button = el("button", "copy-btn");
   button.type = "button";
   const text = el("span", "copy-label", label);
-  button.append(icon("i-copy"), text, el("span", "visually-hidden", `${label.includes("monto") ? "" : " monto"} ${whose}`));
+  button.append(icon("i-copy"), text, el("span", "visually-hidden", hiddenName));
   const status = el("span", "visually-hidden");
   status.setAttribute("role", "status");
   button.addEventListener("click", async () => {
@@ -61,9 +61,23 @@ export function copyButton(value, whose, label = "Copiar") {
       text.textContent = label;
       status.textContent = "";
     }, 2000));
+    if (ok) then?.();
   });
   wrap.append(button, status);
   return wrap;
+}
+
+export function copyButton(value, whose, label = "Copiar") {
+  return copyControl(value, label, `${label.includes("monto") ? "" : " monto"} ${whose}`);
+}
+
+// Copies the debt, then opens the Mercado Pago app so it can be pasted into a transfer.
+// The click's user activation is still valid after the copy, which opening an app needs.
+export function payButton(value, person) {
+  const label = "Ir a MP", name = ` para pagarle a ${person}: copia el monto y abre Mercado Pago`;
+  return copyControl(value, label, name, () => {
+    location.href = mercadoPagoUrl();
+  });
 }
 
 export function reminderLink(person, account) {
@@ -103,7 +117,7 @@ export function renderHome({ bills, payments, me, people }) {
       el("span", "row-sub", pair === "owe" ? "Le debés" : pair === "owed" ? "Te debe" : "Están a mano"));
     const value = el("span", `row-amount ${pair === "owe" ? "neg" : pair === "owed" ? "pos" : ""}`, formatMoney(Math.abs(net)));
     row.append(personAvatar(person), main, value);
-    if (pair === "owe") row.append(copyButton(net, `para ${person}`));
+    if (pair === "owe") row.append(payButton(net, person));
     if (pair === "owed") row.append(reminderLink(person, account));
     peopleEl.append(row);
   }

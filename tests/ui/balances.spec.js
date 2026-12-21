@@ -18,13 +18,16 @@ test('my debts come first, then the others', async ({ page }) => {
   await expect(card(page, 'Le debés a Nubi')).toContainText('1 compra pendiente');
 });
 
-test('copy writes the bare amount', async ({ page, context }) => {
+test('copy writes the bare amount, then opens Mercado Pago', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openBalances(page, [owes('a', 'Sammy', 'Nubi', 12345.5)]);
+  const before = page.url();
   // The label changes after a copy, so check the button by class, not by name.
-  await card(page, 'Le debés a Nubi').getByRole('button', { name: 'Copiar monto para Nubi' }).click();
+  await card(page, 'Le debés a Nubi').getByRole('button', { name: 'Ir a MP para pagarle a Nubi: copia el monto y abre Mercado Pago' }).click();
   await expect(card(page, 'Le debés a Nubi').locator('.copy-btn')).toContainText('Copiado ✓');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('12345,50');
+  // The browser hands mercadopago:// to the app; the page itself stays put.
+  expect(page.url()).toBe(before);
 });
 
 test('copy failure is reported, not thrown', async ({ page }) => {
@@ -32,7 +35,7 @@ test('copy failure is reported, not thrown', async ({ page }) => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) } });
   });
   await openBalances(page, [owes('a', 'Sammy', 'Nubi', 50)]);
-  await card(page, 'Le debés a Nubi').getByRole('button', { name: 'Copiar monto para Nubi' }).click();
+  await card(page, 'Le debés a Nubi').getByRole('button', { name: 'Ir a MP para pagarle a Nubi: copia el monto y abre Mercado Pago' }).click();
   await expect(card(page, 'Le debés a Nubi').locator('.copy-btn')).toContainText('No se pudo copiar');
 });
 

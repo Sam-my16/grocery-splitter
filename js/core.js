@@ -255,3 +255,9 @@ export function reminderText(amountText, pending) {
 export function whatsappUrl(text) {
   return 'https://wa.me/?text=' + encodeURIComponent(text);
 }
+
+// Mercado Pago has no public link that fills in a transfer amount, so this only opens
+// the app (iPhone): the amount is on the clipboard, ready to paste.
+export function mercadoPagoUrl() {
+  return 'mercadopago://';
+}

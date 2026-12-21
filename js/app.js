@@ -5,7 +5,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, PEOPLE } from "./supabase-config.js";
 import { prepareBill, pairAccount, localDate, amount, displayCents, settlePlan, describeSettlementGroup, formatMoney, billImpact } from "./core.js";
 import { initPurchase, renderItemCards } from "./purchase.js";
 import { getMe, askWho } from "./identity.js";
-import { renderHome, copyButton, reminderLink, personAvatar, categoryIcon, shortDate } from "./home.js";
+import { renderHome, copyButton, payButton, reminderLink, personAvatar, categoryIcon, shortDate } from "./home.js";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -783,7 +783,7 @@ function debtCard(debtor, creditor, detail, me) {
     big.className = "debt-amount";
     big.textContent = fmt(detail.net);
     head.append(personAvatar(other), main, pill);
-    actions.append(owe ? copyButton(detail.net, `para ${other}`, "Copiar monto") : reminderLink(other, detail));
+    actions.append(owe ? payButton(detail.net, other) : reminderLink(other, detail));
     card.append(head, big);
   } else {
     title.textContent = `${debtor} le debe ${fmt(detail.net)} a ${creditor}`;
