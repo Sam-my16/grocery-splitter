@@ -1,9 +1,9 @@
-const CACHE_NAME = "cuentas-claras-v17";
+const CACHE_NAME = "cuentas-claras-v18";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./css/style.css?v=24",
-  "./js/app.js?v=33",
+  "./css/style.css?v=25",
+  "./js/app.js?v=34",
   "./js/core.js",
   "./js/purchase.js",
   "./js/identity.js",
@@ -13,8 +13,9 @@ const APP_SHELL = [
   "./vendor/focusgroup-polyfill.min.mjs",
   "./vendor/inter-latin-wght-normal.woff2",
   "./manifest.json",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "./icons/icon-192.png?v=3",
+  "./icons/icon-512.png?v=3",
+  "./icons/apple-touch-icon.png?v=3"
 ];
 // Third-party files whose URLs pin an exact version never change, so they can
 // be served from the cache and keep the installed app working offline.
