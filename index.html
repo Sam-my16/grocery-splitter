@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cuentas Claras">
 <link rel="preload" href="vendor/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=20">
+<link rel="stylesheet" href="css/style.css?v=21">
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" width="0" height="0">
@@ -190,7 +190,7 @@
   <section id="balances" class="tab-panel" role="tabpanel" aria-labelledby="tab-balances" hidden="until-found">
     <h2 class="screen-title">Saldos</h2>
     <div class="card">
-      <h2>Quién le debe a quién (total)</h2>
+      <h2>Deudas</h2>
       <div id="pairwise-list">Cargando...</div>
     </div>
     <div class="card" id="simple-card" hidden>
@@ -210,7 +210,7 @@
 </main>
 
 <script src="vendor/papaparse.min.js"></script>
-<script type="module" src="js/app.js?v=29"></script>
+<script type="module" src="js/app.js?v=30"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js"));

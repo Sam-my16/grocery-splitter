@@ -5,7 +5,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, PEOPLE } from "./supabase-config.js";
 import { prepareBill, pairAccount, localDate, amount, displayCents, settlePlan, describeSettlementGroup, formatMoney } from "./core.js";
 import { initPurchase, renderItemCards } from "./purchase.js";
 import { getMe, askWho } from "./identity.js";
-import { renderHome } from "./home.js";
+import { renderHome, copyButton, reminderLink, personAvatar } from "./home.js";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -640,6 +640,7 @@ async function loadBalances() {
 
   pairEl.replaceChildren();
   let anyPairDebt = false;
+  const mine = [], others = [];
   pairCombos(PEOPLE).forEach(([a, b]) => {
     const account = pairAccount(bills || [], payments || [], a, b);
     if (Math.abs(account.net) < 0.01) return;
@@ -647,18 +648,18 @@ async function loadBalances() {
     const debtor = account.net > 0 ? a : b;
     const creditor = account.net > 0 ? b : a;
     const detail = account.net > 0 ? account : pairAccount(bills || [], payments || [], b, a);
-    const row = document.createElement("div");
-    row.className = "debt-card";
-    const top = document.createElement("div");
-    top.className = "settle-row";
-    const text = document.createElement("strong");
-    text.textContent = `${debtor} le debe ${fmt(detail.net)} a ${creditor}`;
-    const status = document.createElement("p");
-    status.className = "hint error-text"; status.setAttribute("role", "status");
-    top.append(text, paymentForm(debtor, creditor, detail.net, status));
-    row.append(top, renderDebtDetail(detail), status);
-    pairEl.appendChild(row);
+    const card = debtCard(debtor, creditor, detail, me);
+    (me === debtor || me === creditor ? mine : others).push(card);
   });
+  const group = (title, cards) => {
+    if (!cards.length) return;
+    const heading = document.createElement("h3");
+    heading.className = "group-title";
+    heading.textContent = title;
+    pairEl.append(heading, ...cards);
+  };
+  group("Tus deudas", mine);
+  group("Entre los demás", others);
   if (!anyPairDebt) {
     pairEl.textContent = "Todo saldado entre todos.";
   }
@@ -705,6 +706,50 @@ async function loadBalances() {
     moreLabel: "Mostrar todos los pagos",
     lessLabel: "Mostrar menos"
   });
+}
+
+// One pairwise debt. The device owner reads it in the second person, with
+// copy (when they pay) or a WhatsApp reminder (when they are owed).
+function debtCard(debtor, creditor, detail, me) {
+  const card = document.createElement("div");
+  card.className = "debt-card";
+  const status = document.createElement("p");
+  status.className = "hint error-text"; status.setAttribute("role", "status");
+  const head = document.createElement("div");
+  head.className = "debt-head";
+  const main = document.createElement("div");
+  main.className = "row-main";
+  const title = document.createElement("strong");
+  title.className = "debt-title";
+  const purchases = detail.pending.filter((e) => e.kind === "purchase").length;
+  const sub = document.createElement("span");
+  sub.className = "row-sub";
+  sub.textContent = purchases === 1 ? "1 compra pendiente" : `${purchases} compras pendientes`;
+  main.append(title, sub);
+  const actions = document.createElement("div");
+  actions.className = "debt-actions";
+  if (me === debtor || me === creditor) {
+    const owe = me === debtor;
+    const other = owe ? creditor : debtor;
+    card.classList.add("mine");
+    title.textContent = owe ? `Le debés a ${other}` : `${other} te debe`;
+    const pill = document.createElement("span");
+    pill.className = `pill ${owe ? "neg" : "pos"}`;
+    pill.textContent = owe ? "Debés" : "Te deben";
+    const big = document.createElement("p");
+    big.className = "debt-amount";
+    big.textContent = fmt(detail.net);
+    head.append(personAvatar(other), main, pill);
+    actions.append(owe ? copyButton(detail.net, `para ${other}`, "Copiar monto") : reminderLink(other, detail));
+    card.append(head, big);
+  } else {
+    title.textContent = `${debtor} le debe ${fmt(detail.net)} a ${creditor}`;
+    head.append(personAvatar(debtor), main);
+    card.append(head);
+  }
+  actions.append(paymentForm(debtor, creditor, detail.net, status));
+  card.append(actions, renderDebtDetail(detail), status);
+  return card;
 }
 
 function describePayment(rows) {
@@ -754,9 +799,9 @@ function renderSimplePlan(plan) {
   }, loadBalances);
   // Circular debts are cancelled together with the first transfer, or alone if nothing else is owed.
   const rows = plan.transfers.length
-    ? plan.transfers.map((t, i) => ({ text: `${t.from} le paga ${fmt(t.amount)} a ${t.to}`, legs: i === 0 ? [...plan.cycleLegs, ...t.legs] : t.legs }))
+    ? plan.transfers.map((t, i) => ({ text: `${t.from} le paga ${fmt(t.amount)} a ${t.to}`, from: t.from, to: t.to, amount: t.amount, legs: i === 0 ? [...plan.cycleLegs, ...t.legs] : t.legs }))
     : [{ text: "Las deudas se compensan en círculo: nadie tiene que transferir.", legs: plan.cycleLegs, button: "Compensar" }];
-  rows.forEach(({ text, legs, button }) => {
+  rows.forEach(({ text, legs, button, from, to, amount }) => {
     const row = document.createElement("div");
     row.className = "settle-row";
     const label = document.createElement("strong");
@@ -766,7 +811,9 @@ function renderSimplePlan(plan) {
     const status = document.createElement("p");
     status.className = "hint error-text"; status.setAttribute("role", "status");
     btn.addEventListener("click", () => record(btn, status, legs));
-    row.append(label, btn);
+    row.append(label);
+    if (from && from === getMe(PEOPLE)) row.append(copyButton(amount, `para ${to}`));
+    row.append(btn);
     if (legs.length > 1) {
       const note = document.createElement("p");
       note.className = "hint simple-legs";

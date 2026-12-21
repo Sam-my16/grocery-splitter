@@ -424,13 +424,25 @@ button.primary:hover { background: var(--accent-dark); }
 .settle-row .error-text { flex-basis: 100%; margin: 0; }
 .toggle-list-btn { margin-top: 0.75rem; }
 
-.debt-card { margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); }
-.debt-card .settle-row { border: 0; }
+.group-title { margin: 0.25rem 0 0.6rem; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+.group-title ~ .group-title { margin-top: 1.25rem; }
+.debt-card { padding: 1rem; margin-bottom: 0.75rem; border-radius: 16px; background: var(--bg); }
+.debt-head { display: flex; align-items: center; gap: 0.75rem; }
+.debt-title { font-weight: 600; overflow-wrap: anywhere; }
+.pill { font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px; white-space: nowrap; }
+.pill.neg { background: color-mix(in oklab, var(--danger) 14%, transparent); }
+.pill.pos { background: color-mix(in oklab, var(--ok) 16%, transparent); }
+.debt-amount { margin: 0.6rem 0 0.75rem; font-size: 1.7rem; font-weight: 800; letter-spacing: -0.02em; }
+.debt-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; margin-top: 0.75rem; }
+.debt-actions .pay-form { flex: 1 1 14rem; }
+.debt-card > .error-text:empty { display: none; }
 .debt-detail { font-size: 0.9rem; }
 .debt-detail > summary { font-weight: 600; color: var(--accent-dark); }
 
 .pay-form { display: flex; align-items: flex-end; gap: 0.5rem; flex-wrap: wrap; }
-.pay-form input { width: 8rem; }
+.pay-form label { flex: 1 1 7rem; }
+.pay-form input { width: 100%; }
+.pay-form .assign-btn { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .simple-legs { margin: 0.25rem 0 0; font-size: 0.85rem; }
 
 /* hidden="until-found" must keep its own rendering so find-in-page can reveal it. */

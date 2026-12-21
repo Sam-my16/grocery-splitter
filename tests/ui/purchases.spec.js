@@ -4,8 +4,9 @@ import Papa from 'papaparse';
 
 import { openApp as open, failOnPageErrors } from './helpers.js';
 
-// Purchase entry lives in the Nueva tab; Inicio opens first.
-const openApp = (page, fixtures, options = {}) => open(page, fixtures, { tab: options.member === false ? null : 'Nueva', ...options });
+// Purchase entry lives in the Nueva tab; Inicio opens first. These tests read
+// balances between Sammy and Nubi as a third person, so the device is Gabriel's.
+const openApp = (page, fixtures, options = {}) => open(page, fixtures, { tab: options.member === false ? null : 'Nueva', me: 'Gabriel', ...options });
 
 failOnPageErrors();
 
@@ -268,7 +269,7 @@ test('simplified settle-up pays a chain of debts in one transfer and undoes as o
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Deshacer', exact: true }).click();
   await expect(page.locator('#pairwise-list')).toContainText('Sammy le debe $100,00 a Nubi');
-  await expect(page.locator('#pairwise-list')).toContainText('Nubi le debe $100,00 a Gabriel');
+  await expect(page.locator('#pairwise-list')).toContainText('Nubi te debe');
 });
 
 test('changes from other devices refresh the lists, but never under an open edit', async ({ page }) => {

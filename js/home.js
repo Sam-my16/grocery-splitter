@@ -46,7 +46,7 @@ export function copyButton(value, whose, label = "Copiar") {
   const button = el("button", "copy-btn");
   button.type = "button";
   const text = el("span", "copy-label", label);
-  button.append(icon("i-copy"), text, el("span", "visually-hidden", ` monto ${whose}`));
+  button.append(icon("i-copy"), text, el("span", "visually-hidden", `${label.includes("monto") ? "" : " monto"} ${whose}`));
   const status = el("span", "visually-hidden");
   status.setAttribute("role", "status");
   button.addEventListener("click", async () => {
