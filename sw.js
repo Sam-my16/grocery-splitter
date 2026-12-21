@@ -1,11 +1,12 @@
-const CACHE_NAME = "cuentas-claras-v9";
+const CACHE_NAME = "cuentas-claras-v10";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./css/style.css?v=18",
-  "./js/app.js?v=27",
+  "./css/style.css?v=19",
+  "./js/app.js?v=28",
   "./js/core.js",
   "./js/purchase.js",
+  "./js/identity.js",
   "./js/supabase-config.js",
   "./vendor/papaparse.min.js",
   "./vendor/focusgroup-polyfill.min.mjs",

@@ -4,6 +4,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, PEOPLE } from "./supabase-config.js";
 
 import { prepareBill, pairAccount, localDate, amount, displayCents, settlePlan, describeSettlementGroup } from "./core.js";
 import { initPurchase, renderItemCards } from "./purchase.js";
+import { getMe, askWho } from "./identity.js";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -52,12 +53,28 @@ document.getElementById("join-card").addEventListener("submit", async (event) =>
   finally { button.disabled = false; }
 });
 
-function start() {
+async function start() {
   ready = true;
   statusEl.textContent = "Conectado";
+  if (!getMe(PEOPLE)) await askWho(PEOPLE);
+  showMe();
   refreshAll();
   watchForChanges();
 }
+
+function showMe() {
+  const me = getMe(PEOPLE);
+  document.getElementById("hello-name").textContent = me;
+  const button = document.getElementById("me-btn");
+  button.textContent = me[0];
+  button.className = `avatar me-avatar person-${me.toLowerCase()}`;
+}
+
+document.getElementById("me-btn").addEventListener("click", async () => {
+  await askWho(PEOPLE);
+  showMe();
+  refreshAll();
+});
 
 function refreshAll() {
   document.getElementById("refresh-banner").hidden = true;

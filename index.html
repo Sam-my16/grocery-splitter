@@ -17,12 +17,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cuentas Claras">
 <link rel="preload" href="vendor/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=18">
+<link rel="stylesheet" href="css/style.css?v=19">
 </head>
 <body>
 <header class="topbar">
   <div class="topbar-row">
     <h1>Cuentas Claras</h1>
+    <p class="hello">Hola, <strong id="hello-name"></strong></p>
+    <button type="button" id="me-btn" class="avatar me-avatar" aria-label="Cambiar de persona"></button>
     <button type="button" id="theme-toggle" class="theme-toggle-btn"><span class="to-light">☀️ Claro</span><span class="to-dark">🌙 Oscuro</span></button>
   </div>
   <div class="avatars">
@@ -51,6 +53,12 @@
     <div class="row"><button type="submit" id="join-btn" class="primary">Entrar</button></div>
     <p id="join-status" class="hint error-text" role="status"></p>
   </form>
+
+  <section id="who-card" class="card" hidden aria-labelledby="who-title">
+    <h2 id="who-title">¿Quién sos?</h2>
+    <p class="hint">Elegí tu nombre para ver tu saldo. Se guarda en este dispositivo y lo podés cambiar tocando tu inicial.</p>
+    <div class="who-options"></div>
+  </section>
 
   <!-- NEW BILL TAB -->
   <section id="new-bill" class="tab-panel" role="tabpanel" aria-labelledby="tab-new-bill">
@@ -159,7 +167,7 @@
 </main>
 
 <script src="vendor/papaparse.min.js"></script>
-<script type="module" src="js/app.js?v=27"></script>
+<script type="module" src="js/app.js?v=28"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js"));
