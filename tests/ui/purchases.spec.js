@@ -148,7 +148,9 @@ test('storage unavailable does not break entry and warns that drafts cannot be s
     Storage.prototype.getItem = () => { throw new DOMException('Storage unavailable', 'SecurityError'); };
     Storage.prototype.setItem = () => { throw new DOMException('Storage unavailable', 'SecurityError'); };
   });
-  await openApp(page);
+  await openApp(page, {}, { me: null });
+  // Without storage the device cannot remember who is using it, so it asks.
+  await page.locator('#who-card').getByRole('button', { name: 'Sammy', exact: true }).click();
   await page.locator('#bill-title').fill('Cena');
   await expect(page.locator('#draft-status')).toContainText('No se pudo guardar');
   await page.locator('#quick-amount').fill('12');
