@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Papa from 'papaparse';
-import { parseReceipt, prepareBill, calculateShares, pairAccount, localDate, applyParticipants, restoreDraft, displayCents, settlePlan, describeSettlementGroup } from '../js/core.js';
+import { parseReceipt, prepareBill, calculateShares, pairAccount, localDate, applyParticipants, restoreDraft, displayCents, settlePlan, describeSettlementGroup, personBalance, balanceState, copyAmount, billImpact, reminderText, whatsappUrl, formatMoney } from '../js/core.js';
 
 const people = ['Sammy', 'Nubi', 'Gabriel'];
 const item = (price, assignedTo = people) => ({ name: 'Pan', price, assignedTo });
@@ -152,4 +152,55 @@ test('settle plan is not offered when pairwise payments are already minimal', ()
   assert.equal(plan.simpler, false);
   assert.equal(plan.transfers.length, 2);
   assert.equal(settlePlan([], [], people).transfers.length, 0);
+});
+
+test('personal balance sums pairwise nets and keeps each pair', () => {
+  const bills = [
+    { id: 'a', date: '2026-12-01', title: 'Súper', payer: 'Nubi', shares: { Sammy: 100, Nubi: 100 } },
+    { id: 'b', date: '2026-12-02', title: 'Cine', payer: 'Sammy', shares: { Sammy: 30, Gabriel: 30 } }
+  ];
+  const result = personBalance(bills, [], 'Sammy', people);
+  assert.equal(result.net, 70);
+  assert.deepEqual(result.others.map(o => [o.person, o.net]), [['Nubi', 100], ['Gabriel', -30]]);
+  assert.equal(result.others[0].account.pending[0].title, 'Súper');
+  assert.equal(result.others[1].account.pending[0].title, 'Cine');
+});
+
+test('balance state treats sub-cent balances as even', () => {
+  assert.equal(balanceState(0.004), 'even');
+  assert.equal(balanceState(-0.004), 'even');
+  assert.equal(balanceState(0.01), 'owe');
+  assert.equal(balanceState(-5), 'owed');
+});
+
+test('copied amount has no currency, no thousands and a decimal comma', () => {
+  assert.equal(copyAmount(12345.5), '12345,50');
+  assert.equal(copyAmount(12345), '12345');
+  assert.equal(copyAmount(-3000), '3000');
+  assert.equal(copyAmount(10 / 3), '3,33');
+  assert.equal(copyAmount(0.999), '1');
+});
+
+test('bill impact is my side of a purchase', () => {
+  const b = { payer: 'Sammy', shares: { Sammy: 10, Nubi: 10, Gabriel: 5 } };
+  assert.equal(billImpact(b, 'Sammy'), 15);
+  assert.equal(billImpact(b, 'Nubi'), -10);
+  assert.equal(billImpact({ payer: 'Nubi', shares: { Nubi: 10, Gabriel: 10 } }, 'Sammy'), null);
+});
+
+test('reminder names up to three purchases, counts more and dates untitled ones', () => {
+  const p = (title, date = '2026-12-12') => ({ kind: 'purchase', title, date, amount: 1 });
+  assert.equal(reminderText('$3.000,00', [p('Súper Coto'), p('Cine')]), 'Holis, me debes $3.000,00 de Súper Coto y Cine, no te olvides');
+  assert.equal(reminderText('$1,00', [p('A'), p(null), p('C')]), 'Holis, me debes $1,00 de A, la compra del 12/12 y C, no te olvides');
+  assert.equal(reminderText('$1,00', [p('A'), p('B'), p('C'), p('D'), p('E')]), 'Holis, me debes $1,00 de 5 compras, no te olvides');
+});
+
+test('whatsapp link encodes the whole message', () => {
+  const url = whatsappUrl('Holis, me debes $5 de Pan & Queso?, no te olvides 🙂');
+  assert.ok(url.startsWith('https://wa.me/?text='));
+  assert.equal(decodeURIComponent(url.split('text=')[1]), 'Holis, me debes $5 de Pan & Queso?, no te olvides 🙂');
+});
+
+test('money format matches the app display', () => {
+  assert.equal(formatMoney(12345.5), '$12.345,50');
 });

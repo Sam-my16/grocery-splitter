@@ -208,3 +208,49 @@ export function describeSettlementGroup(rows, people) {
   if (payers.length === 1 && receivers.length === 1) return { kind: 'transfer', from: payers[0], to: receivers[0], amount: net[receivers[0]] / 100 };
   return { kind: 'mixed' };
 }
+
+export function formatMoney(n) {
+  return '$' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// One person's view of the household: positive = they owe. Each account is
+// seen from the debtor's side, so its pending list explains the debt.
+export function personBalance(bills, payments, me, people) {
+  const others = people.filter(p => p !== me).map(person => {
+    const mine = pairAccount(bills, payments, me, person);
+    const account = mine.net >= 0 ? mine : pairAccount(bills, payments, person, me);
+    return { person, net: mine.net, account };
+  });
+  return { net: others.reduce((sum, o) => sum + o.net, 0), others };
+}
+
+export function balanceState(net) {
+  const cents = displayCents(net);
+  return cents === 0 ? 'even' : cents > 0 ? 'owe' : 'owed';
+}
+
+// What a transfer form accepts when pasted: no currency or thousands separator.
+export function copyAmount(value) {
+  const cents = Math.abs(displayCents(value));
+  const units = Math.floor(cents / 100), rest = cents % 100;
+  return rest ? `${units},${String(rest).padStart(2, '0')}` : String(units);
+}
+
+// My side of one purchase: positive when others owe me, null when I am not in it.
+export function billImpact(bill, me) {
+  const shares = bill.shares || {};
+  if (bill.payer === me) return Object.entries(shares).reduce((sum, [p, v]) => p === me ? sum : sum + (Number(v) || 0), 0);
+  const mine = Number(shares[me]) || 0;
+  return mine > 0.009 ? -mine : null;
+}
+
+export function reminderText(amountText, pending) {
+  const label = e => e.title?.trim() || (e.date ? `la compra del ${e.date.slice(8, 10)}/${e.date.slice(5, 7)}` : 'una compra');
+  const what = pending.length > 3 ? `${pending.length} compras`
+    : new Intl.ListFormat('es', { type: 'conjunction' }).format(pending.map(label));
+  return `Holis, me debes ${amountText} de ${what}, no te olvides`;
+}
+
+export function whatsappUrl(text) {
+  return 'https://wa.me/?text=' + encodeURIComponent(text);
+}
