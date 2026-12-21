@@ -111,6 +111,20 @@ que debés y pegarlo en Mercado Pago al transferir.
 - Formato elegido para Mercado Pago sin haberlo probado ahí; si no funciona al pegar, se
   cambia en esa función.
 
+### Recordar por WhatsApp
+
+- Botón **Recordale** al lado de cada "Te debe" (en Inicio y en Saldos). Solo a demanda: no
+  hay avisos automáticos ni push.
+- Abre `https://wa.me/?text=…` con el mensaje ya escrito; elegís el chat en WhatsApp.
+- Texto (pedido por el usuario): `Holis, me debes {monto} de {compras}, no te olvides`.
+  - `{monto}` con el formato de la app (`$3.000,00`).
+  - `{compras}`: las compras pendientes de esa deuda (`pending` de `pairAccount`), unidas
+    con comas e "y"; hasta 3 por título, más de 3 → "5 compras"; sin título → "la compra
+    del 12/12".
+- Función pura en `core.js`, con tests.
+- Se descartó la notificación push: necesita servidor de envío, permisos y en iPhone la app
+  instalada, para algo que el usuario quiere disparar a mano.
+
 ### Look
 
 - Fondo gris muy claro, tarjetas blancas sin borde, con sombra suave y esquinas de 16–20 px.
