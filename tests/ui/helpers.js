@@ -10,7 +10,7 @@ export function failOnPageErrors() {
   test.afterEach(async ({ page }) => { expect(errors.get(page)).toEqual([]); });
 }
 
-export async function openApp(page, fixtures = {}, { member = true, me = 'Sammy' } = {}) {
+export async function openApp(page, fixtures = {}, { member = true, me = 'Sammy', tab = null } = {}) {
   if (me) await page.addInitScript(name => { try { localStorage.setItem('cc-me', name); } catch {} }, me);
   await page.addInitScript(({ bills = [], settlements = [], member }) => {
     window.testDB = { bills, settlements, requests: [], fail: false, delay: 0, member, joinCode: 'codigo-del-hogar', listeners: [] };
@@ -60,4 +60,5 @@ export async function openApp(page, fixtures = {}, { member = true, me = 'Sammy'
   await page.route('https://cdn.jsdelivr.net/**', route => route.fulfill({ contentType: 'text/javascript', body: 'export function createClient() { return window.testClient; }' }));
   await page.goto('/');
   if (member) await expect(page.locator('#auth-status')).toHaveText('Conectado');
+  if (tab) await page.getByRole('tab', { name: tab, exact: true }).click();
 }

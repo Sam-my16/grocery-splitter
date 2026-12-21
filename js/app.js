@@ -2,9 +2,10 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PEOPLE } from "./supabase-config.js";
 
-import { prepareBill, pairAccount, localDate, amount, displayCents, settlePlan, describeSettlementGroup } from "./core.js";
+import { prepareBill, pairAccount, localDate, amount, displayCents, settlePlan, describeSettlementGroup, formatMoney } from "./core.js";
 import { initPurchase, renderItemCards } from "./purchase.js";
 import { getMe, askWho } from "./identity.js";
+import { renderHome } from "./home.js";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -190,6 +191,11 @@ function selectTab(selected) {
   }
 }
 tabs.forEach((tab) => tab.addEventListener("click", () => selectTab(tab)));
+document.querySelectorAll("[data-go]").forEach((button) => button.addEventListener("click", () => {
+  const tab = tabs.find((t) => t.dataset.tab === button.dataset.go);
+  selectTab(tab);
+  tab.focus();
+}));
 // Find-in-page can reveal a hidden panel; keep the tabs in step with it.
 document.querySelectorAll('[role="tabpanel"]').forEach((panel) => {
   panel.addEventListener("beforematch", () => selectTab(tabs.find((tab) => tab.dataset.tab === panel.id)));
@@ -621,11 +627,16 @@ async function loadBalances() {
   ]);
 
   if (billsErr || paysErr) {
+    document.getElementById("home-people").textContent = friendlyError(billsErr || paysErr);
+    document.getElementById("home-recent").textContent = "";
     pairEl.textContent = friendlyError(billsErr || paysErr);
     paymentsEl.textContent = friendlyError(billsErr || paysErr);
     simpleCard.hidden = true;
     return;
   }
+
+  const me = getMe(PEOPLE);
+  if (me) renderHome({ bills: bills || [], payments: payments || [], me, people: PEOPLE });
 
   pairEl.replaceChildren();
   let anyPairDebt = false;
@@ -767,9 +778,7 @@ function renderSimplePlan(plan) {
   });
 }
 
-function fmt(n) {
-  return "$" + n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+const fmt = formatMoney;
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));

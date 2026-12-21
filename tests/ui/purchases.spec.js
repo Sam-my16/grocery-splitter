@@ -2,7 +2,10 @@ import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import Papa from 'papaparse';
 
-import { openApp, failOnPageErrors } from './helpers.js';
+import { openApp as open, failOnPageErrors } from './helpers.js';
+
+// Purchase entry lives in the Nueva tab; Inicio opens first.
+const openApp = (page, fixtures, options = {}) => open(page, fixtures, { tab: options.member === false ? null : 'Nueva', ...options });
 
 failOnPageErrors();
 
@@ -20,6 +23,7 @@ test('quick expense validates payer, recovers draft, handles failed saves and pr
   await expect(page.locator('#save-status')).toContainText('quién pagó');
   await page.locator('#bill-payer').selectOption('Sammy');
   await page.reload();
+  await page.getByRole('tab', { name: 'Nueva', exact: true }).click();
   await expect(page.locator('#bill-title')).toHaveValue('Cena');
   await expect(page.locator('#quick-amount')).toHaveValue('1200');
   await expect(page.locator('#draft-status')).toContainText('recuperado');
@@ -74,7 +78,7 @@ test('debt detail reconciles both directions, safely renders titles, and reports
     { id: 'a', title: '<img src=x onerror=alert(1)>', date: '2026-10-01', category: 'Comida', payer: 'Sammy', total: 300, items: [{ name: 'Cena', price: 300, assignedTo: ['Sammy', 'Nubi', 'Gabriel'] }], shares: { Sammy: 100, Nubi: 100, Gabriel: 100 } },
     { id: 'b', title: 'Pan', date: '2026-10-02', category: 'Comida', payer: 'Nubi', total: 80, items: [{ name: 'Pan', price: 80, assignedTo: ['Sammy', 'Nubi'] }], shares: { Sammy: 40, Nubi: 40, Gabriel: 0 } }
   ], settlements: [{ id: 's', from_person: 'Nubi', to_person: 'Sammy', amount: 30, created_at: '2026-10-03T12:00:00Z' }] });
-  await page.getByRole('tab', { name: 'Balances', exact: true }).click();
+  await page.getByRole('tab', { name: 'Saldos', exact: true }).click();
   const pair = page.locator('.debt-card').filter({ hasText: 'Nubi le debe $30,00 a Sammy' });
   await pair.getByText('Ver detalle', { exact: true }).click();
   await expect(pair.locator('.debt-detail .balance-row')).toHaveCount(1);
@@ -91,7 +95,7 @@ test('debt detail reconciles both directions, safely renders titles, and reports
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Deshacer', exact: true }).click();
   await expect(page.locator('#payments-list')).toContainText('Sin conexión');
-  await page.getByRole('tab', { name: 'Historial', exact: true }).click();
+  await page.getByRole('tab', { name: 'Movimientos', exact: true }).click();
   await expect(page.locator('#history-list img')).toHaveCount(0);
   const history = page.locator('.history-item').filter({ hasText: '<img src=x onerror=alert(1)>' });
   await history.locator('summary').click();
@@ -130,6 +134,7 @@ test('file upload, keyboard assignment, added/removed items and restored excepti
   await page.locator('#items-list .item-card').last().getByLabel('Precio').fill('20,50');
   await page.locator('#items-list .item-card').nth(1).getByRole('button', { name: 'Quitar item 2' }).click();
   await page.reload();
+  await page.getByRole('tab', { name: 'Nueva', exact: true }).click();
   await expect(page.locator('#items-list .item-card')).toHaveCount(2);
   await expect(page.locator('#items-list .item-card').first().getByRole('button', { name: 'Nubi', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#items-list .item-card').last().getByLabel('Precio')).toHaveValue('20,50');
@@ -148,9 +153,10 @@ test('storage unavailable does not break entry and warns that drafts cannot be s
     Storage.prototype.getItem = () => { throw new DOMException('Storage unavailable', 'SecurityError'); };
     Storage.prototype.setItem = () => { throw new DOMException('Storage unavailable', 'SecurityError'); };
   });
-  await openApp(page, {}, { me: null });
+  await openApp(page, {}, { me: null, tab: null });
   // Without storage the device cannot remember who is using it, so it asks.
   await page.locator('#who-card').getByRole('button', { name: 'Sammy', exact: true }).click();
+  await page.getByRole('tab', { name: 'Nueva', exact: true }).click();
   await page.locator('#bill-title').fill('Cena');
   await expect(page.locator('#draft-status')).toContainText('No se pudo guardar');
   await page.locator('#quick-amount').fill('12');
@@ -165,7 +171,7 @@ test('fractional debt summary reconciles and a completed payment clears that pai
     { id: 'a', title: 'Pan', date: '2026-10-01', category: 'Comida', payer: 'Sammy', total: 1, items: [{ name: 'Pan', price: 1, assignedTo: ['Nubi'] }], shares: { Sammy: 0, Nubi: 1, Gabriel: 0 } },
     { id: 'b', title: 'Cena', date: '2026-10-02', category: 'Comida', payer: 'Nubi', total: 0.25, items: [{ name: 'Cena', price: 0.25, assignedTo: ['Sammy', 'Nubi'] }], shares: { Sammy: 0.125, Nubi: 0.125, Gabriel: 0 } }
   ] });
-  await page.getByRole('tab', { name: 'Balances', exact: true }).click();
+  await page.getByRole('tab', { name: 'Saldos', exact: true }).click();
   const pair = page.locator('.debt-card');
   await expect(pair).toContainText('Nubi le debe $0,88 a Sammy');
   await pair.getByText('Ver detalle', { exact: true }).click();
@@ -186,7 +192,7 @@ test('pending detail uses purchase titles or dates and hides paid purchases', as
     fixture('date', '2026-08-31', '   ', 500),
     fixture('today', '2026-10-30', 'Compra de hoy', 1500)
   ], settlements: [{ id: 'p', from_person: 'Nubi', to_person: 'Sammy', amount: 1500, created_at: '2026-10-30T12:00:00Z' }] });
-  await page.getByRole('tab', { name: 'Balances', exact: true }).click();
+  await page.getByRole('tab', { name: 'Saldos', exact: true }).click();
   const pair = page.locator('.debt-card');
   await expect(pair).toContainText('Nubi le debe $6.000,00 a Sammy');
   await pair.getByText('Ver detalle', { exact: true }).click();
@@ -213,7 +219,7 @@ const owes = (id, debtor, payer, value, title = id) => ({ id, title, date: '2026
 
 test('deleted purchases go to the trash and can be restored; nothing is hard-deleted', async ({ page }) => {
   await openApp(page, { bills: [owes('a', 'Nubi', 'Sammy', 100, 'Pizza')] });
-  await page.getByRole('tab', { name: 'Historial', exact: true }).click();
+  await page.getByRole('tab', { name: 'Movimientos', exact: true }).click();
   const item = page.locator('.history-item').filter({ hasText: 'Pizza' });
   await item.locator('summary').click();
   page.once('dialog', dialog => dialog.accept());
@@ -230,7 +236,7 @@ test('deleted purchases go to the trash and can be restored; nothing is hard-del
 
 test('partial payments reduce a debt and over-payments are rejected', async ({ page }) => {
   await openApp(page, { bills: [owes('a', 'Nubi', 'Sammy', 1000 / 3)] });
-  await page.getByRole('tab', { name: 'Balances', exact: true }).click();
+  await page.getByRole('tab', { name: 'Saldos', exact: true }).click();
   const pair = page.locator('.debt-card');
   await expect(pair.getByLabel('Monto')).toHaveValue('333,33');
   await pair.getByLabel('Monto').fill('400');
@@ -247,7 +253,7 @@ test('partial payments reduce a debt and over-payments are rejected', async ({ p
 
 test('simplified settle-up pays a chain of debts in one transfer and undoes as one', async ({ page }) => {
   await openApp(page, { bills: [owes('a', 'Sammy', 'Nubi', 100), owes('b', 'Nubi', 'Gabriel', 100)] });
-  await page.getByRole('tab', { name: 'Balances', exact: true }).click();
+  await page.getByRole('tab', { name: 'Saldos', exact: true }).click();
   const simple = page.locator('#simple-card');
   await expect(simple).toContainText('Sammy le paga $100,00 a Gabriel');
   await simple.getByRole('button', { name: 'Marcar como pagado' }).click();
@@ -267,7 +273,7 @@ test('simplified settle-up pays a chain of debts in one transfer and undoes as o
 
 test('changes from other devices refresh the lists, but never under an open edit', async ({ page }) => {
   await openApp(page, { bills: [owes('a', 'Nubi', 'Sammy', 100, 'Pizza')] });
-  await page.getByRole('tab', { name: 'Historial', exact: true }).click();
+  await page.getByRole('tab', { name: 'Movimientos', exact: true }).click();
   const remoteInsert = title => page.evaluate(title => {
     window.testDB.bills.unshift({ id: title, title, date: '2026-11-02', category: 'Comida', payer: 'Nubi', total: 10, items: [], shares: { Sammy: 10 } });
     window.testDB.listeners.forEach(listener => listener({}));
@@ -288,16 +294,16 @@ test('changes from other devices refresh the lists, but never under an open edit
 
 test('theme follows the system by default and the toggle only stores a deviation from it', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
-  await openApp(page);
+  await openApp(page, {}, { tab: null });
   const meta = page.locator('meta[name="color-scheme"]');
   const toggle = page.locator('#theme-toggle');
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   await expect(meta).toHaveAttribute('content', 'light dark');
-  await expect(toggle).toHaveAccessibleName('🌙 Oscuro');
+  await expect(toggle).toHaveAccessibleName('Modo oscuro');
   const light = await background();
   await toggle.click();
   await expect(meta).toHaveAttribute('content', 'dark');
-  await expect(toggle).toHaveAccessibleName('☀️ Claro');
+  await expect(toggle).toHaveAccessibleName('Modo claro');
   expect(await background()).not.toBe(light);
   expect(await page.evaluate(() => localStorage.getItem('cc-theme'))).toBe('dark');
   await page.reload();
@@ -311,24 +317,24 @@ test('theme follows the system by default and the toggle only stores a deviation
   await toggle.click();
   await expect(meta).toHaveAttribute('content', 'light dark');
   expect(await page.evaluate(() => localStorage.getItem('cc-theme'))).toBeNull();
-  await expect(toggle).toHaveAccessibleName('☀️ Claro');
+  await expect(toggle).toHaveAccessibleName('Modo claro');
 });
 
 test('tabs expose selection to assistive tech and move with arrow keys', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Arrow-key navigation is a keyboard feature');
   await openApp(page);
   const tab = name => page.getByRole('tab', { name, exact: true });
-  await expect(tab('Nueva compra')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel', { name: 'Nueva compra' })).toBeVisible();
+  await expect(tab('Nueva')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name: 'Nueva' })).toBeVisible();
   await expect(page.locator('#balances')).toHaveAttribute('hidden', 'until-found');
-  await tab('Nueva compra').focus();
+  await tab('Nueva').focus();
   await page.keyboard.press('ArrowRight');
-  await expect(tab('Historial')).toBeFocused();
+  await expect(tab('Movimientos')).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  await expect(tab('Balances')).toBeFocused();
+  await expect(tab('Saldos')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(tab('Balances')).toHaveAttribute('aria-selected', 'true');
-  await expect(tab('Nueva compra')).toHaveAttribute('aria-selected', 'false');
-  await expect(page.getByRole('tabpanel', { name: 'Balances' })).toBeVisible();
+  await expect(tab('Saldos')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab('Nueva')).toHaveAttribute('aria-selected', 'false');
+  await expect(page.getByRole('tabpanel', { name: 'Saldos' })).toBeVisible();
   await expect(page.locator('#new-bill')).toHaveAttribute('hidden', 'until-found');
 });
