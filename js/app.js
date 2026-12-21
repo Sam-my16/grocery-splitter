@@ -686,7 +686,7 @@ async function loadBalances() {
   const mine = [], others = [];
   pairCombos(PEOPLE).forEach(([a, b]) => {
     const account = pairAccount(bills || [], payments || [], a, b);
-    if (Math.abs(account.net) < 0.01) return;
+    if (displayCents(account.net) === 0) return; // Same rule as Inicio: anything shown as $0,01 is owed.
     anyPairDebt = true;
     const debtor = account.net > 0 ? a : b;
     const creditor = account.net > 0 ? b : a;

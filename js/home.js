@@ -92,8 +92,6 @@ export function renderHome({ bills, payments, me, people }) {
   amount.replaceChildren(`${state === "owe" ? "−" : state === "owed" ? "+" : ""}$${whole}`, el("span", "cents", `,${decimals}`));
   document.getElementById("hero-state").textContent =
     state === "owe" ? "Debés en total" : state === "owed" ? "Te deben en total" : "Estás al día";
-  const now = new Date();
-  document.getElementById("hero-month").textContent = `${MONTHS[now.getMonth()]} ${now.getFullYear()}`;
 
   const peopleEl = document.getElementById("home-people");
   peopleEl.replaceChildren();

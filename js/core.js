@@ -221,7 +221,8 @@ export function personBalance(bills, payments, me, people) {
     const account = mine.net >= 0 ? mine : pairAccount(bills, payments, person, me);
     return { person, net: mine.net, account };
   });
-  return { net: others.reduce((sum, o) => sum + o.net, 0), others };
+  // Sum what each row displays, so the total never differs from its breakdown by a cent.
+  return { net: others.reduce((sum, o) => sum + displayCents(o.net), 0) / 100, others };
 }
 
 export function balanceState(net) {

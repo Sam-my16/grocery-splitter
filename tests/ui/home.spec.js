@@ -59,3 +59,9 @@ test('quick actions open Nueva and Saldos', async ({ page }) => {
   await page.getByRole('button', { name: 'Saldar' }).click();
   await expect(page.getByRole('tab', { name: 'Saldos', exact: true })).toHaveAttribute('aria-selected', 'true');
 });
+
+test('the balance card does not suggest a monthly balance', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-21T12:00:00'));
+  await openApp(page, fixtures);
+  await expect(page.locator('#home .hero')).not.toContainText('dic');
+});

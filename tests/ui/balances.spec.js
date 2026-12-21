@@ -58,3 +58,11 @@ test('simplified transfer someone else pays has no copy button', async ({ page }
   await expect(page.locator('#simple-list .settle-row')).toContainText('Sammy le paga');
   await expect(page.locator('#simple-list').getByRole('button', { name: /^Copiar/ })).toHaveCount(0);
 });
+
+test('a debt that rounds to one cent is shown in Saldos as on Inicio', async ({ page }) => {
+  await openApp(page, {
+    bills: [{ id: 'a', title: 'Pan', date: '2026-11-01', category: 'Comida', payer: 'Nubi', total: 20, items: [], shares: { Sammy: 20 / 3 } }],
+    settlements: [{ id: 's', from_person: 'Sammy', to_person: 'Nubi', amount: 6.66, created_at: '2026-11-02T12:00:00Z' }]
+  }, { tab: 'Saldos' });
+  await expect(card(page, 'Le debés a Nubi')).toContainText('$0,01');
+});

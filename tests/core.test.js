@@ -204,3 +204,13 @@ test('whatsapp link encodes the whole message', () => {
 test('money format matches the app display', () => {
   assert.equal(formatMoney(12345.5), '$12.345,50');
 });
+
+test('personal total matches the sum of the rounded pair amounts', () => {
+  const bills = [
+    { id: 'a', date: '2026-12-01', payer: 'Nubi', shares: { Sammy: 10 / 3 } },
+    { id: 'b', date: '2026-12-02', payer: 'Sammy', shares: { Gabriel: 5 / 3 } }
+  ];
+  const result = personBalance(bills, [], 'Sammy', people);
+  assert.deepEqual(result.others.map(o => displayCents(o.net)), [333, -167]);
+  assert.equal(displayCents(result.net), 166);
+});
