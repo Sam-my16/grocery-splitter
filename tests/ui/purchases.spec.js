@@ -56,7 +56,6 @@ async function openApp(page, fixtures = {}, { member = true } = {}) {
     };
   }, { ...fixtures, member });
   await page.route('https://cdn.jsdelivr.net/**', route => route.fulfill({ contentType: 'text/javascript', body: 'export function createClient() { return window.testClient; }' }));
-  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ body: '' }));
   await page.goto('/');
   if (member) await expect(page.locator('#auth-status')).toHaveText('Conectado');
 }
