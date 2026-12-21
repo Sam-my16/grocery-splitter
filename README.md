@@ -20,6 +20,12 @@ balances become opaque after a few months of purchases and partial payments.
 
 ## What it does
 
+- **Your balance, like a bank app.** Each phone is told once who is using it; *Inicio*
+  then shows that person's net balance, what they owe or are owed by each housemate, and
+  their latest purchases. Movements and balances use the same personal view.
+- **Copy the amount, remind by WhatsApp.** *Copiar monto* puts a debt on the clipboard as a
+  bare number (`12345,50`) ready to paste into a transfer app; *Recordale* opens WhatsApp
+  with a ready-made reminder listing the pending purchases. Nothing is sent automatically.
 - **Item-level splitting.** Import a receipt as CSV, set the default participants for the
   whole purchase, then mark exceptions per item. Shares are computed per item and summed.
 - **Receipt → CSV via an LLM.** The app doesn't do OCR itself; a *Copy prompt* button gives a
@@ -122,6 +128,8 @@ core invariants (totals match, balances reconcile) were the most valuable part.
   only as strong as its length (attempts are slowed, not rate-limited).
 - Splits are equal among the people sharing an item (no weights).
 - Drafts are stored per device and not synced.
+- "Who am I" is a per-device preference, not authentication: anyone with the household code
+  can pick any name and still sees everything.
 
 ## Running it
 

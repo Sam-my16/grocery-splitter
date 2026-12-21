@@ -40,3 +40,10 @@ test('without storage the choice lasts for the session', async ({ page }) => {
   await expect(who(page)).toBeHidden();
   await expect(page.locator('#hello-name')).toHaveText('Sammy');
 });
+
+test('nothing personal shows before joining the household', async ({ page }) => {
+  await openApp(page, {}, { member: false });
+  await expect(page.locator('#join-card')).toBeVisible();
+  await expect(page.locator('#home')).toBeHidden();
+  await expect(page.getByRole('tab', { name: 'Inicio' })).toBeHidden();
+});

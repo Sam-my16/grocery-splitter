@@ -318,7 +318,8 @@ main {
 .color-picker button.current { outline: 3px solid var(--text); outline-offset: 2px; }
 
 /* ---------- Identity ---------- */
-body.asking-who :is(.bottom-nav, .tab-panel) { display: none !important; }
+/* Nothing personal shows until the household code and the device owner are known. */
+body:is(.loading, .asking-who) :is(.bottom-nav, .tab-panel) { display: none !important; }
 .who-options { display: grid; gap: 0.6rem; }
 .who-option {
   display: flex; align-items: center; gap: 0.75rem;

@@ -57,7 +57,9 @@ document.getElementById("join-card").addEventListener("submit", async (event) =>
 async function start() {
   ready = true;
   statusEl.textContent = "Conectado";
+  statusEl.classList.add("visually-hidden"); // Only problems need to be seen.
   if (!getMe(PEOPLE)) await askWho(PEOPLE);
+  document.body.classList.remove("loading");
   showMe();
   refreshAll();
   watchForChanges();
