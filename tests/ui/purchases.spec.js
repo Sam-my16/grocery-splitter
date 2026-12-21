@@ -226,7 +226,7 @@ test('deleted purchases go to the trash and can be restored; nothing is hard-del
   page.once('dialog', dialog => dialog.accept());
   await item.getByRole('button', { name: 'Eliminar', exact: true }).click();
   await expect(page.locator('#history-list')).toHaveText('Todavía no hay compras cargadas.');
-  await page.locator('#trash summary').click();
+  await page.getByRole('button', { name: 'Papelera', exact: true }).click();
   await expect(page.locator('#trash-list')).toContainText('Pizza');
   await page.locator('#trash-list').getByRole('button', { name: 'Restaurar' }).click();
   await expect(page.locator('#history-list')).toContainText('Pizza');

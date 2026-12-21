@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cuentas Claras">
 <link rel="preload" href="vendor/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=21">
+<link rel="stylesheet" href="css/style.css?v=22">
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" width="0" height="0">
@@ -165,25 +165,28 @@
 
   <!-- HISTORY TAB -->
   <section id="history" class="tab-panel" role="tabpanel" aria-labelledby="tab-history" hidden="until-found">
-    <h2 class="screen-title">Movimientos</h2>
+    <div class="screen-head">
+      <h2 class="screen-title">Movimientos</h2>
+      <button type="button" id="export-csv-btn" class="icon-btn" aria-label="Exportar CSV"><svg aria-hidden="true"><use href="#i-download"/></svg></button>
+    </div>
     <div class="card">
-      <h2>Gasto por categoría (este mes)</h2>
+      <div class="month-head"><h2>Gastado este mes</h2><strong id="month-total">$0,00</strong></div>
       <div id="category-list">Cargando...</div>
     </div>
-    <div class="card">
-      <div class="row" style="justify-content: space-between; margin-top: 0;">
-        <h2>Compras anteriores</h2>
-        <button id="export-csv-btn" class="assign-btn">Exportar CSV</button>
-      </div>
+    <div class="filters" role="group" aria-label="Filtrar movimientos">
+      <button type="button" class="chip" data-filter="all" aria-pressed="true">Todos</button>
+      <button type="button" class="chip" data-filter="mine" aria-pressed="false">Donde estoy</button>
+      <button type="button" class="chip" data-filter="paid" aria-pressed="false">Pagué yo</button>
+      <button type="button" class="chip" data-filter="trash" aria-pressed="false">Papelera</button>
+    </div>
+    <div class="card" id="history-card">
       <div id="history-list">Cargando...</div>
     </div>
-    <div class="card">
-      <details id="trash">
-        <summary><h2 class="inline-heading">Papelera</h2></summary>
-        <p class="hint">Las compras eliminadas quedan acá y se pueden restaurar.</p>
-        <div id="trash-list">Cargando...</div>
-      </details>
-    </div>
+    <section class="card" id="trash-card" hidden aria-labelledby="trash-title">
+      <h2 id="trash-title">Papelera</h2>
+      <p class="hint">Las compras eliminadas quedan acá y se pueden restaurar.</p>
+      <div id="trash-list">Cargando...</div>
+    </section>
   </section>
 
   <!-- BALANCES TAB -->
@@ -210,7 +213,7 @@
 </main>
 
 <script src="vendor/papaparse.min.js"></script>
-<script type="module" src="js/app.js?v=30"></script>
+<script type="module" src="js/app.js?v=31"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js"));

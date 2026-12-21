@@ -405,11 +405,27 @@ button.primary:hover { background: var(--accent-dark); }
 .month-header { margin: 1.25rem 0.25rem 0.5rem; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
 .month-header:first-child { margin-top: 0; }
 
-.history-item { padding: 0.25rem 0; }
 .history-item + .history-item { border-top: 1px solid var(--border); }
-.history-item summary { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.95rem; }
-.history-item summary > span { overflow-wrap: anywhere; min-width: 0; }
-.history-item summary > span:last-child { white-space: nowrap; font-weight: 700; }
+.history-item > summary { list-style: none; padding: 0.75rem 0; }
+.history-item > summary::-webkit-details-marker { display: none; }
+.history-item > summary .row-amount { display: flex; flex-direction: column; align-items: flex-end; }
+.history-item > summary .row-amount .row-sub { font-weight: 500; }
+.history-item[open] { padding-bottom: 0.75rem; }
+
+.screen-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.month-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; margin-bottom: 0.5rem; }
+.month-head h2 { margin: 0; font-size: 0.9rem; font-weight: 500; color: var(--muted); }
+.month-head strong { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; }
+.filters { display: flex; gap: 0.5rem; overflow-x: auto; padding: 2px 2px 0.75rem; scrollbar-width: none; }
+.chip {
+  flex: none;
+  min-block-size: var(--target-size); padding: 0 1rem;
+  border: 0; border-radius: 999px;
+  background: var(--card); color: var(--text); box-shadow: var(--elevation);
+  font: inherit; font-size: 0.85rem; font-weight: 600; white-space: nowrap;
+  cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); }
 .history-item ul { margin: 0.4rem 0 0; padding-left: 1.2rem; color: var(--muted); font-size: 0.85rem; }
 .history-item .row > label { flex: 1 1 180px; min-width: 0; }
 .history-item .cat-tag { white-space: normal; }

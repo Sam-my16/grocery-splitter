@@ -2,10 +2,10 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PEOPLE } from "./supabase-config.js";
 
-import { prepareBill, pairAccount, localDate, amount, displayCents, settlePlan, describeSettlementGroup, formatMoney } from "./core.js";
+import { prepareBill, pairAccount, localDate, amount, displayCents, settlePlan, describeSettlementGroup, formatMoney, billImpact } from "./core.js";
 import { initPurchase, renderItemCards } from "./purchase.js";
 import { getMe, askWho } from "./identity.js";
-import { renderHome, copyButton, reminderLink, personAvatar } from "./home.js";
+import { renderHome, copyButton, reminderLink, personAvatar, categoryIcon, shortDate } from "./home.js";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -280,6 +280,7 @@ async function loadHistory() {
     const cat = bill.category || "Sin categoría";
     byCategory[cat] = (byCategory[cat] || 0) + bill.total;
   });
+  document.getElementById("month-total").textContent = fmt(billsThisMonth.reduce((sum, bill) => sum + Number(bill.total), 0));
   catEl.replaceChildren();
   if (billsThisMonth.length === 0) {
     catEl.textContent = "Todavía no hay compras este mes.";
@@ -314,11 +315,11 @@ async function loadHistory() {
 
     const details = document.createElement("details");
     details.className = "history-item";
-    const label = bill.title ? `${bill.title} (${bill.date})` : bill.date;
-    const categoryTag = bill.category ? `<span class="cat-tag ${catClass(bill.category)}">${escapeHTML(bill.category)}</span> ` : "";
-    const summary = document.createElement("summary");
-    summary.innerHTML = `<span>${categoryTag}${escapeHTML(label)} — pagó ${escapeHTML(bill.payer)}</span><span>${fmt(bill.total)}</span>`;
-    details.appendChild(summary);
+    const me = getMe(PEOPLE);
+    const impact = billImpact(bill, me);
+    details.dataset.mine = String(impact !== null);
+    details.dataset.paid = String(bill.payer === me);
+    details.appendChild(transactionSummary(bill, me, impact));
 
     const owed = PEOPLE.filter((p) => p !== bill.payer && bill.shares && bill.shares[p] > 0.009)
       .map((p) => `${p} le debe ${fmt(bill.shares[p])} a ${bill.payer}`);
@@ -507,14 +508,8 @@ async function loadHistory() {
     monthGroupEl.appendChild(details);
   });
 
-  makeCollapsible(el, {
-    itemSelector: ".history-item",
-    groupSelector: ".month-group",
-    headerSelector: ".month-header",
-    visibleCount: 2,
-    moreLabel: "Mostrar todas las compras",
-    lessLabel: "Mostrar menos"
-  });
+  // Like a bank statement, every movement is listed by month; the filters narrow it.
+  applyHistoryFilter();
 }
 
 function makeCollapsible(container, { itemSelector, groupSelector, headerSelector, visibleCount, moreLabel, lessLabel }) {
@@ -614,6 +609,52 @@ async function loadTrash() {
     el.appendChild(row);
   });
 }
+
+// A purchase as a bank movement: what it was, who paid, the total and my side.
+function transactionSummary(bill, me, impact) {
+  const summary = document.createElement("summary");
+  summary.className = "tx-row";
+  const main = document.createElement("span");
+  main.className = "row-main";
+  const title = document.createElement("span");
+  title.className = "row-title";
+  title.textContent = bill.title?.trim() || "Compra";
+  const sub = document.createElement("span");
+  sub.className = "row-sub";
+  sub.textContent = `${shortDate(bill.date)} · ${bill.payer === me ? "pagaste vos" : "pagó " + bill.payer}`;
+  main.append(title, sub);
+  const value = document.createElement("span");
+  value.className = "row-amount";
+  const side = document.createElement("span");
+  side.className = "row-sub";
+  if (impact === null) side.textContent = "no participaste";
+  else if (bill.payer === me) { side.textContent = `te deben +${fmt(impact)}`; side.classList.add("pos"); }
+  else { side.textContent = `tu parte −${fmt(-impact)}`; side.classList.add("neg"); }
+  value.append(fmt(Number(bill.total)), side);
+  summary.append(categoryIcon(bill.category), main, value);
+  return summary;
+}
+
+// Filters run on the rendered list; the trash replaces it.
+let historyFilter = "all";
+function applyHistoryFilter() {
+  document.querySelectorAll("#history [data-filter]").forEach((chip) => chip.setAttribute("aria-pressed", String(chip.dataset.filter === historyFilter)));
+  const trash = historyFilter === "trash";
+  document.getElementById("history-card").hidden = trash;
+  document.getElementById("trash-card").hidden = !trash;
+  document.querySelectorAll("#history-list .history-item").forEach((item) => {
+    item.hidden = (historyFilter === "mine" && item.dataset.mine !== "true") || (historyFilter === "paid" && item.dataset.paid !== "true");
+  });
+  document.querySelectorAll("#history-list .month-group").forEach((group) => {
+    const empty = !group.querySelector(".history-item:not([hidden])");
+    group.hidden = empty;
+    group.previousElementSibling.hidden = empty;
+  });
+}
+document.querySelectorAll("#history [data-filter]").forEach((chip) => chip.addEventListener("click", () => {
+  historyFilter = chip.dataset.filter;
+  applyHistoryFilter();
+}));
 
 // ---------- Balances ----------
 async function loadBalances() {
