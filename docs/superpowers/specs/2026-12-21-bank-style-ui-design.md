@@ -122,6 +122,16 @@ que debés y pegarlo en Mercado Pago al transferir.
 - Modo oscuro con la misma estructura, sobre la base de colores que ya existe.
 - Botones de al menos 44 px; la barra inferior respeta el área segura del iPhone.
 
+## Boceto aprobado
+
+El look quedó aprobado sobre un boceto estático (Inicio, Movimientos y Saldos, en claro y
+en oscuro). Sumó:
+
+- Saldo de la tarjeta con signo (`−$9.345,50`) y además el texto ("Debés en total").
+- Filtros en Movimientos: Todos · Donde estoy · Pagué yo · Papelera (la papelera actual).
+- Exportar CSV como ícono en el encabezado de Movimientos.
+- Sin campanita de avisos: estaba en el boceto como decoración, pero la app no tiene avisos.
+
 ## Qué queda a criterio de quien lo construye
 
 - Íconos (SVG en línea, sin librería) y valores exactos de colores y espaciados.
