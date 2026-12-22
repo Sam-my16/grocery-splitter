@@ -71,12 +71,20 @@ function showMe() {
   const button = document.getElementById("me-btn");
   button.textContent = me[0];
   button.className = `avatar me-avatar person-${me.toLowerCase()}`;
+  button.setAttribute("aria-label", `${me}: cambiar de persona`);
 }
 
 document.getElementById("me-btn").addEventListener("click", async () => {
-  await askWho(PEOPLE);
+  const before = getMe(PEOPLE);
+  const chosen = await askWho(PEOPLE, { cancelable: true });
+  document.getElementById("me-btn").focus(); // back where the user started
+  if (!chosen || chosen === before) return;
   showMe();
-  refreshAll();
+  // Re-rendering the lists would wipe a half-typed edit: offer the refresh instead.
+  if (isBusy()) {
+    loadBalances();
+    document.getElementById("refresh-banner").hidden = false;
+  } else refreshAll();
 });
 
 function refreshAll() {
@@ -767,7 +775,8 @@ function debtCard(debtor, creditor, detail, me) {
   const purchases = detail.pending.filter((e) => e.kind === "purchase").length;
   const sub = document.createElement("span");
   sub.className = "row-sub";
-  sub.textContent = purchases === 1 ? "1 compra pendiente" : `${purchases} compras pendientes`;
+  sub.textContent = purchases === 0 ? "Por pagos anteriores"
+    : purchases === 1 ? "1 compra pendiente" : `${purchases} compras pendientes`;
   main.append(title, sub);
   const actions = document.createElement("div");
   actions.className = "debt-actions";

@@ -240,15 +240,21 @@ export function copyAmount(value) {
 // My side of one purchase: positive when others owe me, null when I am not in it.
 export function billImpact(bill, me) {
   const shares = bill.shares || {};
-  if (bill.payer === me) return Object.entries(shares).reduce((sum, [p, v]) => p === me ? sum : sum + (Number(v) || 0), 0);
+  if (bill.payer === me) {
+    const others = Object.entries(shares).reduce((sum, [p, v]) => p === me ? sum : sum + (Number(v) || 0), 0);
+    return others > 0.009 ? others : null; // a purchase only I share does not change what anyone owes
+  }
   const mine = Number(shares[me]) || 0;
   return mine > 0.009 ? -mine : null;
 }
 
 export function reminderText(amountText, pending) {
+  // A balance left over from payments has no purchase to name.
+  const purchases = pending.filter(e => e.kind !== 'payment');
+  if (!purchases.length) return `Holis, me debes ${amountText}, no te olvides`;
   const label = e => e.title?.trim() || (e.date ? `la compra del ${e.date.slice(8, 10)}/${e.date.slice(5, 7)}` : 'una compra');
-  const what = pending.length > 3 ? `${pending.length} compras`
-    : new Intl.ListFormat('es', { type: 'conjunction' }).format(pending.map(label));
+  const what = purchases.length > 3 ? `${purchases.length} compras`
+    : new Intl.ListFormat('es', { type: 'conjunction' }).format(purchases.map(label));
   return `Holis, me debes ${amountText} de ${what}, no te olvides`;
 }
 

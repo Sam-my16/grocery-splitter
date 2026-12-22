@@ -331,6 +331,12 @@ body:is(.loading, .asking-who) :is(.bottom-nav, .tab-panel) { display: none !imp
   border: 0; border-radius: 16px; background: var(--bg); color: var(--text);
   font: inherit; font-weight: 600; font-size: 1.05rem; text-align: start; cursor: pointer;
 }
+.who-option[aria-current] { box-shadow: inset 0 0 0 2px var(--accent); }
+.who-cancel {
+  justify-self: center; min-block-size: var(--target-size); padding: 0 1rem;
+  border: 0; background: none; color: var(--accent-dark);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
 
 /* ---------- Theme toggle: the icon names the scheme it switches to ---------- */
 #theme-toggle .to-light { display: none; }

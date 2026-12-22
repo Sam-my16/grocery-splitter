@@ -1,9 +1,9 @@
-const CACHE_NAME = "cuentas-claras-v20";
+const CACHE_NAME = "cuentas-claras-v21";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./css/style.css?v=25",
-  "./js/app.js?v=34",
+  "./css/style.css?v=26",
+  "./js/app.js?v=35",
   "./js/core.js",
   "./js/purchase.js",
   "./js/identity.js",

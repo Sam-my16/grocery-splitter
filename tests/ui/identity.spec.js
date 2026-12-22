@@ -24,7 +24,7 @@ test('tapping your avatar lets you switch person', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('#hello-name')).toHaveText('Sammy');
   await expect(who(page)).toBeHidden();
-  await page.getByRole('button', { name: 'Cambiar de persona' }).click();
+  await page.getByRole('button', { name: /cambiar de persona/ }).click();
   await expect(who(page)).toBeVisible();
   await who(page).getByRole('button', { name: 'Gabriel', exact: true }).click();
   await expect(page.locator('#hello-name')).toHaveText('Gabriel');

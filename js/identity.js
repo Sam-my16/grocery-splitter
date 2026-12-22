@@ -17,17 +17,28 @@ export function setMe(name) {
   try { localStorage.setItem(KEY, name); } catch { /* Kept in memory. */ }
 }
 
-export function askWho(people) {
+// Resolves with the chosen name, or null when a cancelable choice is dismissed
+// (Cancelar or Escape) and the current person stays.
+export function askWho(people, { cancelable = false } = {}) {
   const card = document.getElementById("who-card");
   const options = card.querySelector(".who-options");
   options.replaceChildren();
   document.body.classList.add("asking-who");
   card.hidden = false;
   return new Promise((resolve) => {
+    const close = (person) => {
+      card.hidden = true;
+      document.body.classList.remove("asking-who");
+      document.removeEventListener("keydown", onKey);
+      resolve(person);
+    };
+    const onKey = (event) => { if (event.key === "Escape") close(null); };
+    const current = getMe(people);
     for (const person of people) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "who-option";
+      if (person === current) button.setAttribute("aria-current", "true");
       const avatar = document.createElement("span");
       avatar.className = `avatar person-${person.toLowerCase()}`;
       avatar.setAttribute("aria-hidden", "true");
@@ -35,14 +46,18 @@ export function askWho(people) {
       const name = document.createElement("span");
       name.textContent = person;
       button.append(avatar, name);
-      button.addEventListener("click", () => {
-        setMe(person);
-        card.hidden = true;
-        document.body.classList.remove("asking-who");
-        resolve(person);
-      });
+      button.addEventListener("click", () => { setMe(person); close(person); });
       options.append(button);
     }
-    options.querySelector("button").focus();
+    if (cancelable) {
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "who-cancel";
+      cancel.textContent = "Cancelar";
+      cancel.addEventListener("click", () => close(null));
+      options.append(cancel);
+      document.addEventListener("keydown", onKey);
+    }
+    (options.querySelector("[aria-current]") || options.querySelector("button")).focus();
   });
 }
